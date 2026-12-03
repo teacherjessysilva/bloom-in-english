@@ -869,17 +869,17 @@ async function organizarMes(alunoId, mes){
   const contam = aulas.filter(a => a.status !== "cancelada_prof").length;
   const plano = al.aulas_por_mes;
   const mesAtual = hojeSP().slice(0, 7), meses = [mesAtual, proxMes(mesAtual)];
-  const linha = a => { const p = sp(a.inicio), passada = Date.parse(a.inicio) < agora();
+  const linha = a => { const p = sp(a.inicio);
     return `<li data-id="${a.id}" style="flex-wrap:wrap;gap:8px">
       <span style="min-width:44px;font-weight:800">${DIAS_C[p.dow]}</span>
       <input type="date" class="org-data" value="${p.ymd}" style="border:2px solid var(--linha);border-radius:10px;padding:6px 8px;background:var(--creme);font-weight:700">
       <input type="time" class="org-hora" value="${p.hm}" style="border:2px solid var(--linha);border-radius:10px;padding:6px 8px;background:var(--creme);font-weight:700">
-      <span class="fim">${passada || a.status !== "agendada" ? seletorSituacao(a) : ""}<button class="btn-x" data-org-del="${a.id}" title="Apagar esta aula">×</button></span></li>`; };
+      <span class="fim">${seletorSituacao(a)}<button class="btn-x" data-org-del="${a.id}" title="Apagar esta aula">×</button></span></li>`; };
   abrirModal(`<h2>📋 ${esc(al.nome)}</h2>
     <div class="acoes" style="margin:0 0 10px">${meses.map(m => `<button class="btn mini ${m === mes ? "" : "claro"}" data-org-mes="${m}">${nomeMes(m)}</button>`).join("")}</div>
     <div class="caixa-aviso" style="margin-top:0;${plano && contam !== plano ? "" : "background:var(--verde-claro);color:#2f6b55"}">
       <b>${contam} aula${contam === 1 ? "" : "s"} em ${nomeMes(mes).toLowerCase()}</b>${plano ? ` · plano: ${plano} por mês${contam > plano ? " (tem aula a mais)" : contam < plano ? " (faltam aulas)" : " ✓"}` : ""}</div>
-    <p class="muted" style="margin:10px 0 0">Mude o dia ou a hora e pronto, salva sozinho. É assim que o aluno vai ver. Mudanças feitas por você não contam como reagendamento do aluno.</p>
+    <p class="muted" style="margin:10px 0 0">Mude o dia, a hora ou a situação e pronto, salva sozinho. É assim que o aluno vai ver. Aulas sem mudança viram “Dada” sozinhas quando passam. Mudanças feitas por você não contam como reagendamento do aluno.</p>
     <ul class="lista" id="org-lista">${aulas.length ? aulas.map(linha).join("") : `<li class="muted">Nenhuma aula neste mês.</li>`}</ul>
     <form id="org-add" class="linha-form" style="margin-top:8px">
       <label class="campo">Nova aula: dia<input type="date" name="data" value="${ini}" min="${ini}" max="${fim}" required></label>
@@ -939,7 +939,7 @@ async function darCredito(id){
 const OPC_SIT = [["agendada", "✓ Dada"], ["falta", "Faltou (conta como dada)"], ["a_repor", "A repor"], ["cancelada_cobrada", "Cancelada (cobrada)"], ["cancelada_prof", "Desmarcada por mim (sem cobrança)"]];
 function seletorSituacao(a){
   return `<select class="sit" data-sit="${a.id}" title="Situação da aula" style="border:2px solid var(--linha);border-radius:10px;padding:6px 8px;background:var(--creme);font-weight:700;font-size:13px">
-    ${OPC_SIT.map(([v, t]) => `<option value="${v}" ${a.status === v ? "selected" : ""}>${t}</option>`).join("")}</select>`;
+    ${OPC_SIT.map(([v, t]) => `<option value="${v}" ${a.status === v ? "selected" : ""}>${v === "agendada" && Date.parse(a.inicio) > agora() ? "Agendada (vira “Dada” sozinha)" : t}</option>`).join("")}</select>`;
 }
 async function mudarSituacao(a, status, depois){
   try {
