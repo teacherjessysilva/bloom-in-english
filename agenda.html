@@ -271,6 +271,7 @@ label.campo{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weigh
 <div id="faixa"></div>
 <div class="wrap" id="app"><div class="carregando">Carregando…</div></div>
 <div id="camada"></div>
+<datalist id="duracoes"><option value="30"><option value="45"><option value="50"><option value="60"><option value="90"></datalist>
 
 <script>
 "use strict";
@@ -482,7 +483,7 @@ function abaAulasAluno(d){
     <div class="resumo-mes"><span><b>${r.total}</b> aulas</span><span><b>${r.dadas}</b> já dadas</span><span><b>${r.proximas}</b> próximas</span></div></div>`;
   const repor = (d.a_repor || []).length ? `<div class="card repor-box"><h2 class="titulo-secao">🎟️ Aulas para repor</h2>
     <p class="sub">Escolha um novo horário para cada uma. Repor não gasta seus reagendamentos.</p>
-    <ul class="lista">${d.a_repor.map(a => `<li><span><span class="quando">${a.motivo_repor === "bonus" ? "🎁 Aula bônus" : `Aula de ${esc(quandoCurto(a.inicio))}`}</span><br>${a.motivo_repor === "bonus" ? `<span class="tag rosa">presente da teacher</span>` : a.motivo_repor === "credito" ? `<span class="tag verde">crédito da teacher</span>` : `<span class="tag amarelo">teacher ausente</span>`}</span><span class="fim"><button class="btn mini rosa" data-repor="${a.id}">Escolher horário</button></span></li>`).join("")}</ul></div>` : "";
+    <ul class="lista">${d.a_repor.map(a => `<li><span><span class="quando">${a.motivo_repor === "bonus" ? "🎁 Aula bônus" : a.motivo_repor === "manual" ? "🎟️ Aula para repor" : `Aula de ${esc(quandoCurto(a.inicio))}`}</span><br>${a.motivo_repor === "bonus" ? `<span class="tag rosa">presente da teacher</span>` : a.motivo_repor === "manual" ? "" : a.motivo_repor === "credito" ? `<span class="tag verde">crédito da teacher</span>` : `<span class="tag amarelo">teacher ausente</span>`}${a.nota_aluno ? ` <span class="tag">${esc(a.nota_aluno)}</span>` : ""}</span><span class="fim"><button class="btn mini rosa" data-repor="${a.id}">Escolher horário</button></span></li>`).join("")}</ul></div>` : "";
   const pgA = d.pagamento || {};
   const pag = pgA.aberto && !pgA.pago && !pgA.informado ? `<button class="faixa-pag" data-aba="pagamento"><span class="exclama">!</span><span><b>Período de pagamento aberto</b><br>Toque aqui para ver o valor e enviar o comprovante</span><span>›</span></button>` : "";
   if (!d.aulas.length) return pag + cab + repor + `<div class="card vazio"><b>Nenhuma aula este mês</b>Quando a teacher Jessy marcar suas aulas, elas aparecem aqui.</div>`;
@@ -539,7 +540,12 @@ function textoAcao(h, quem){
     case "movida": return `${quem === "prof" ? "Você moveu" : "A teacher moveu"} a aula: <b>${esc(de)}</b> → <b>${esc(para)}</b>`;
     case "marcada": return `${quem === "prof" ? "Você marcou" : "A teacher marcou"} uma aula para <b>${esc(para)}</b>`;
     case "status": return `${quem === "prof" ? "Você mudou" : "A teacher mudou"} a aula de <b>${esc(de)}</b> para “${esc(nomeStatus(h.detalhe))}”`;
-    case "repos": return `${quem === "prof" ? "Repôs" : sujeito + "repôs"} a aula de <b>${esc(de)}</b> em <b>${esc(para)}</b>`;
+    case "repos":
+      if (h.detalhe === "Aula bônus marcada") return `${quem === "prof" ? "Marcou" : sujeito + "marcou"} a aula bônus para <b>${esc(para)}</b>`;
+      if (h.detalhe === "Reposição marcada") return `${quem === "prof" ? "Marcou" : sujeito + "marcou"} uma reposição para <b>${esc(para)}</b>`;
+      return `${quem === "prof" ? "Repôs" : sujeito + "repôs"} a aula de <b>${esc(de)}</b> em <b>${esc(para)}</b>`;
+    case "repor_add": return `${quem === "prof" ? "Você incluiu" : "A teacher incluiu"} ${esc(h.detalhe || "aulas para repor")} 🎟️`;
+    case "removida": return `${quem === "prof" ? "Você removeu" : "A teacher removeu"} ${h.detalhe && h.detalhe.includes("repor") ? "a aula para repor" : "a aula"} de <b>${esc(de)}</b>`;
     case "pagou": return `${quem === "prof" ? "Informou" : sujeito + "informou"} o pagamento de ${esc(nomeMes(sp(h.de).ymd.slice(0, 7)).toLowerCase())} 💰`;
     case "bonus": return `${quem === "prof" ? "Você deu" : "A teacher deu"} ${esc(h.detalhe || "aula bônus")} 🎁`;
     case "credito": return `${quem === "prof" ? "Você converteu" : "A teacher converteu"} a aula de <b>${esc(de)}</b> em crédito para repor`;
@@ -580,7 +586,7 @@ function abrirReagendar(id, repor){
   const lista = Object.keys(grupos).sort().map(ymd =>
     `<div class="dia-livre">${esc(nomeDia(ymd))} · ${ddmm(ymd)}</div><div class="horas">${grupos[ymd].map(l => `<button class="hora-btn" data-l="${l.id}">${sp(l.inicio).hm}</button>`).join("")}</div>`).join("");
   abrirModal(`<h2>${repor ? (aula.motivo_repor === "bonus" ? "Marcar aula bônus 🎁" : "Repor aula") : "Reagendar aula"}</h2>
-    ${aula.motivo_repor === "bonus" ? "" : `<p class="muted" style="margin:0">${repor ? "Aula a repor" : "Aula atual"}: <b>${esc(quando(aula.inicio))}</b></p>`}
+    ${semData(aula) ? (aula.nota_aluno ? `<p class="muted" style="margin:0">${esc(aula.nota_aluno)}</p>` : "") : `<p class="muted" style="margin:0">${repor ? "Aula a repor" : "Aula atual"}: <b>${esc(quando(aula.inicio))}</b></p>`}
     <div id="passo1">${livres.length ? `<p style="margin:12px 0 0">Escolha um horário livre:</p>${lista}` :
       `<div class="caixa-aviso">No momento a teacher não tem horários livres. Fale com ela pelo WhatsApp. 💬</div>`}
       <div class="rodape"><button class="btn contorno" data-fechar>Voltar</button></div></div>
@@ -591,7 +597,7 @@ function abrirReagendar(id, repor){
       const resto = 2 - aula.reagendamentos - 1;
       $("#passo1", m).classList.add("oculto");
       const p2 = $("#passo2", m); p2.classList.remove("oculto");
-      p2.innerHTML = `<div class="troca"><div><small>De</small><b>${aula.motivo_repor === "bonus" ? "Aula bônus" : esc(quandoCurto(aula.inicio))}</b></div><span>→</span><div class="novo"><small>Para</small><b>${esc(quandoCurto(escolhido.inicio))}</b></div></div>
+      p2.innerHTML = `<div class="troca"><div><small>De</small><b>${aula.motivo_repor === "bonus" ? "Aula bônus" : aula.motivo_repor === "manual" ? "Aula para repor" : esc(quandoCurto(aula.inicio))}</b></div><span>→</span><div class="novo"><small>Para</small><b>${esc(quandoCurto(escolhido.inicio))}</b></div></div>
         ${repor ? `<div class="caixa-aviso" style="background:var(--verde-claro);color:#2f6b55">Reposição: <b>não usa</b> seus reagendamentos. 🌸</div>`
           : `<div class="caixa-aviso">Isso usa <b>1 dos seus 2 reagendamentos</b> desta aula. ${resto === 0 ? "Depois deste, <b>não será possível reagendar de novo</b>." : "Ainda vai sobrar 1."}</div>`}
         <div class="rodape"><button class="btn contorno" data-voltar>Escolher outro</button><button class="btn rosa" data-ok>${repor ? "Confirmar reposição" : "Confirmar reagendamento"}</button></div>`;
@@ -655,6 +661,8 @@ const nomeAluno = id => (P.dados.alunos.find(a => a.id === id) || {}).nome || "A
 const linkAluno = token => location.origin + location.pathname + "#a=" + token;
 
 function desenharProf(){
+  // aula bônus ainda sem horário não tem lugar na agenda: aparece só em "Aulas para repor"
+  P.dados.aulas = P.dados.aulas.filter(a => !(a.status === "a_repor" && (a.motivo_repor === "bonus" || a.motivo_repor === "manual")));
   $("#app").className = "wrap";
   const rec = P.dados.recentes.length;
   const abas = [["hoje","☀️ Hoje"],["semana","📅 Semana"],["livres","🌸 Horários livres"],["ferias","🏖️ Ausências"],["pagamentos","💰 Pagamentos"],["alunos","👥 Alunos"],["historico","🗂️ Histórico"],["ajustes","⚙️ Ajustes"]];
@@ -694,6 +702,7 @@ function ligarProf(){
     rodar("prof_pagamento_salvar", {p_aluno: x.aluno_id, p_mes: P.mesPag + "-01", p_valor: x.valor, p_desconto: x.desconto, p_motivo: x.motivo, p_pago: !x.pago, p_aulas: x.aulas}, x.pago ? "Marcado como pendente." : "Pagamento confirmado! 💰");
   });
   const tp = $("#form-texto-pag"); if (tp) tp.onsubmit = e => { e.preventDefault(); rodar("prof_texto_pagamento", {p_texto: new FormData(tp).get("texto")}, "Texto salvo."); };
+  app.querySelectorAll("[data-del-aula]").forEach(b => b.onclick = () => removerAula(b.dataset.delAula));
   app.querySelectorAll("[data-bonus]").forEach(b => b.onclick = () => darBonus(b.dataset.bonus));
   app.querySelectorAll("[data-credito]").forEach(b => b.onclick = () => darCredito(b.dataset.credito));
   app.querySelectorAll("[data-del-lfixo]").forEach(b => b.onclick = async () => {
@@ -751,8 +760,10 @@ function cardPendentes(){
   const pend = P.dados.pendentes || [];
   if (!pend.length) return "";
   const g = {}; for (const x of pend) (g[x.aluno_id] ||= []).push(x);
-  return `<div class="card repor-box"><h2 class="titulo-secao">🏖️ Aulas para repor (${pend.length})</h2><p class="sub">Os alunos ainda não escolheram horário para estas.</p>
-    <ul class="lista">${Object.keys(g).map(id => `<li><span><b>${esc(nomeAluno(id))}</b><br><span class="muted">${g[id].map(x => esc(quandoCurto(x.inicio))).join(" · ")}</span></span><span class="fim"><span class="tag amarelo">${g[id].length}</span></span></li>`).join("")}</ul></div>`;
+  const rotulo = x => (x.motivo_repor === "bonus" ? "🎁 Bônus" : x.motivo_repor === "manual" ? "🎟️ Repor" : `${quandoCurto(x.inicio)}${x.motivo_repor === "credito" ? " · crédito" : ""}`) + (x.nota_aluno ? ` · ${x.nota_aluno}` : "");
+  return `<div class="card repor-box"><h2 class="titulo-secao">🎟️ Aulas para repor (${pend.length})</h2><p class="sub">Os alunos ainda não escolheram horário para estas. Se alguém não for repor (ex.: você deu desconto), remova aqui.</p>
+    <ul class="lista">${Object.keys(g).map(id => `<li style="flex-wrap:wrap"><span style="flex:1;min-width:140px"><b>${esc(nomeAluno(id))}</b> <span class="tag amarelo">${g[id].length}</span></span>
+      <span class="fixas" style="margin:0">${g[id].map(x => `<span class="fixa" style="background:var(--amarelo-claro)">${esc(rotulo(x))}<button class="btn-x" data-aula="${x.id}" title="Editar">✎</button><button class="btn-x" data-del-aula="${x.id}" title="Remover (não vai repor)">×</button></span>`).join("")}</span></li>`).join("")}</ul></div>`;
 }
 function abaFerias(){
   const h = hojeSP(), f = P.dados.ferias || [];
@@ -834,14 +845,31 @@ function editarPagamento(alunoId){
   });
 }
 
+const semData = a => a.motivo_repor === "bonus" || a.motivo_repor === "manual";
+function acharAula(id){
+  return P.dados.aulas.find(a => a.id === id) || (P.dados.pendentes || []).find(a => a.id === id) || (P.hist && P.hist.aulas.find(a => a.id === id));
+}
+async function removerAula(id){
+  const a = acharAula(id); if (!a) return;
+  const repor = a.status === "a_repor";
+  const ok = await perguntar({titulo: repor ? "Remover aula para repor?" : "Excluir esta aula?", perigo: true, ok: "Remover",
+    texto: repor ? `<p>${esc(nomeAluno(a.aluno_id))} não vai mais ver esta aula em “Aulas para repor”. Use quando você der desconto no lugar da reposição (o desconto você coloca na aba <b>Pagamentos</b>).</p>`
+                 : `<p>Ela some da agenda. Se a ideia é só desmarcar sem cobrar, use “Desmarcada por mim” em <b>Situação</b>.</p>`});
+  if (ok) { fecharModal(); rodar("prof_aula_excluir", {p_id: id}, repor ? "Aula para repor removida." : "Aula excluída."); }
+}
 function darBonus(alunoId){
   const a = P.dados.alunos.find(x => x.id === alunoId);
-  abrirModal(`<h2>🎁 Aula bônus · ${esc(a.nome)}</h2><p class="muted" style="margin-top:0">Vira um crédito no link do aluno: ele escolhe um dos seus horários livres para marcar. Não muda o valor do mês.</p>
-    <form id="f-bonus"><div class="campos"><label class="campo">Quantas aulas<select name="qtd">${[1,2,3,4].map(n => `<option>${n}</option>`).join("")}</select></label></div>
-    <div class="rodape"><button type="button" class="btn contorno" data-fechar>Voltar</button><button class="btn rosa">Dar aula bônus</button></div></form>`, m => {
+  abrirModal(`<h2>🎟️ Repor / Bônus · ${esc(a.nome)}</h2><p class="muted" style="margin-top:0">As aulas aparecem em “Aulas para repor” no link do aluno, e ele escolhe um dos seus horários livres. Elas ficam lá até ele repor ou você remover.</p>
+    <form id="f-bonus"><div class="campos">
+      <label class="campo">Tipo<select name="tipo"><option value="manual">🎟️ Aula para repor</option><option value="bonus">🎁 Aula bônus (presente)</option></select></label>
+      <label class="campo">Quantas aulas<input type="number" name="qtd" min="1" max="20" value="1" required></label>
+      <label class="campo">Duração (min)<input type="number" name="dur" min="5" max="300" step="5" value="50" list="duracoes" required></label>
+      <label class="campo" style="grid-column:1/-1">Recado para o aluno (opcional)<input name="nota" maxlength="80" placeholder="Ex.: aulas de novembro"></label></div>
+    <div class="rodape"><button type="button" class="btn contorno" data-fechar>Voltar</button><button class="btn rosa">Incluir</button></div></form>`, m => {
     m.querySelector("[data-fechar]").onclick = fecharModal;
-    m.querySelector("#f-bonus").onsubmit = e => { e.preventDefault(); const q = +new FormData(e.target).get("qtd"); fecharModal();
-      rodar("prof_aula_bonus", {p_aluno: alunoId, p_qtd: q}, q === 1 ? "Aula bônus criada! 🎁" : `${q} aulas bônus criadas! 🎁`); };
+    m.querySelector("#f-bonus").onsubmit = e => { e.preventDefault(); const f = new FormData(e.target), q = +f.get("qtd"), tipo = f.get("tipo"); fecharModal();
+      rodar("prof_aula_repor_add", {p_aluno: alunoId, p_qtd: q, p_tipo: tipo, p_nota: f.get("nota") || null, p_dur: +f.get("dur") || 50},
+        tipo === "bonus" ? (q === 1 ? "Aula bônus incluída! 🎁" : `${q} aulas bônus incluídas! 🎁`) : (q === 1 ? "Aula para repor incluída! 🎟️" : `${q} aulas para repor incluídas! 🎟️`)); };
   });
 }
 async function darCredito(id){
@@ -879,13 +907,13 @@ function abaLivres(){
     <form id="form-livre-fixo" class="linha-form" style="margin-top:10px">
       <label class="campo">Dia da semana<select name="dia">${[1,2,3,4,5,6,0].map(n => `<option value="${n}">${DIAS[n]}</option>`).join("")}</select></label>
       <label class="campo">Hora<input type="time" name="hora" value="09:00" required></label>
-      <label class="campo">Duração<select name="dur">${[30,45,60,90].map(n => `<option ${n === 60 ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label class="campo">Duração<input type="number" name="dur" min="5" max="300" step="5" value="50" list="duracoes" required></label>
       <button class="btn rosa">+ Horário fixo</button></form></div>
     <div class="card"><h2 class="titulo-secao">Horário livre avulso</h2><p class="sub">Para abrir um horário extra só num dia específico.</p>
     <form id="form-livre" class="linha-form">
       <label class="campo">Dia<input type="date" name="data" value="${h}" min="${h}" required></label>
       <label class="campo">Hora<input type="time" name="hora" value="09:00" required></label>
-      <label class="campo">Duração<select name="dur">${[30,45,60,90].map(n => `<option ${n === 60 ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label class="campo">Duração<input type="number" name="dur" min="5" max="300" step="5" value="50" list="duracoes" required></label>
       <label class="campo">Repetir<select name="sem"><option value="1">só esse dia</option>${[2,3,4,6,8,12].map(n => `<option value="${n}">${n} semanas seguidas</option>`).join("")}</select></label>
       <button class="btn rosa">+ Abrir horário</button></form></div>
     <div class="card"><h2 class="titulo-secao">Próximos horários livres</h2><p class="sub">Toque no × para fechar um dia específico.</p>${lista || `<div class="vazio"><b>Nenhum horário livre</b>Abra alguns acima para os alunos poderem reagendar.</div>`}</div>`;
@@ -901,7 +929,7 @@ function abaAlunos(){
     <div class="link-box"><input readonly value="${esc(linkAluno(a.token))}" aria-label="Link do aluno"><button class="btn mini" data-copiar="${esc(a.token)}">Copiar</button><button class="btn mini rosa" data-zap="${a.id}" title="Enviar pelo WhatsApp">WhatsApp</button></div>
     <div class="muted" style="font-weight:800">Aulas fixas</div>
     <div class="fixas">${a.fixas.length ? a.fixas.map(f => `<span class="fixa">${DIAS_C[f.dia_semana]} ${f.hora} · ${f.duracao_min}min <button class="btn-x" data-del-fixa="${f.id}" title="Remover aula fixa">×</button></span>`).join("") : `<span class="muted">Nenhuma ainda</span>`}</div>
-    <div class="acoes" style="margin-top:8px"><button class="btn mini contorno" data-add-fixa="${a.id}">+ Aula fixa</button><button class="btn mini contorno" data-bonus="${a.id}">🎁 Aula bônus</button></div></div>`).join("");
+    <div class="acoes" style="margin-top:8px"><button class="btn mini contorno" data-add-fixa="${a.id}">+ Aula fixa</button><button class="btn mini contorno" data-bonus="${a.id}">🎟️ Repor / Bônus</button></div></div>`).join("");
   return `<div class="card"><h2 class="titulo-secao">Novo aluno</h2>
     <form id="form-aluno" class="linha-form"><label class="campo">Nome<input name="nome" placeholder="Ex.: Thiago" required maxlength="80"></label><label class="campo" style="max-width:180px">Valor mensal (R$)<input name="valor" inputmode="decimal" placeholder="Ex.: 320,00"></label><label class="campo" style="max-width:150px">Aulas por mês<input name="aulas" type="number" min="1" max="40" placeholder="Ex.: 8"></label><button class="btn rosa">+ Adicionar e gerar link</button></form></div>
     <div style="height:12px"></div>
@@ -941,19 +969,19 @@ async function rodar(nome, params, msg){
   catch (e) { toast(e.message, true); }
 }
 function editarAula(id, ymdNovo){
-  const base = P.dados.aulas.find(a => a.id === id) || (P.hist && P.hist.aulas.find(a => a.id === id));
+  const base = id ? acharAula(id) : null;
   if (id && !base) return;
   const p = base ? sp(base.inicio) : {ymd: ymdNovo || hojeSP(), hm: "09:00"};
   const ativos = P.dados.alunos.filter(a => a.ativo || (base && a.id === base.aluno_id));
   if (!base && !ativos.length) { toast("Cadastre um aluno primeiro (aba Alunos).", true); return; }
-  const dur = base ? base.duracao_min : 60;
-  abrirModal(`<h2>${base ? esc(nomeAluno(base.aluno_id)) : "Nova aula avulsa"}</h2>
+  const dur = base ? base.duracao_min : 50;
+  abrirModal(`<h2>${base ? esc(nomeAluno(base.aluno_id)) : "Nova aula avulsa"}${base && base.status === "a_repor" ? ` <span class="tag amarelo">para repor</span>` : ""}</h2>
     ${base ? `<p class="muted" style="margin-top:0">${base.fixa ? "Aula fixa" : "Aula avulsa"} · mudanças feitas por você não contam como reagendamento do aluno.</p>` : `<p class="muted" style="margin-top:0">Para aulas que se repetem toda semana, use “+ Aula fixa” na aba Alunos.</p>`}
     <form id="f-aula"><div class="campos">
       ${base ? "" : `<label class="campo" style="grid-column:1/-1">Aluno<select name="aluno" required>${ativos.map(a => `<option value="${a.id}">${esc(a.nome)}</option>`).join("")}</select></label>`}
       <label class="campo">Dia<input type="date" name="data" value="${p.ymd}" required></label>
       <label class="campo">Hora<input type="time" name="hora" value="${p.hm}" required></label>
-      <label class="campo">Duração (min)<select name="dur">${[30,45,60,90,120].map(n => `<option ${n === dur ? "selected" : ""}>${n}</option>`).join("")}${[30,45,60,90,120].includes(dur) ? "" : `<option selected>${dur}</option>`}</select></label>
+      <label class="campo">Duração (min)<input type="number" name="dur" min="5" max="300" step="5" value="${dur}" list="duracoes" required></label>
       ${base ? `<label class="campo">Situação<select name="status">
           <option value="agendada" ${base.status === "agendada" ? "selected" : ""}>Agendada / dada</option>
           <option value="cancelada_cobrada" ${base.status === "cancelada_cobrada" ? "selected" : ""}>Cancelada (cobrada)</option>
@@ -964,16 +992,12 @@ function editarAula(id, ymdNovo){
     </div>
     ${base && base.status !== "a_repor" ? `<div class="caixa-aviso" style="margin-top:14px;background:var(--verde-claro);color:#2f6b55">🎟️ Aluno teve um imprevisto (atestado, falta de luz…)? Transforme esta aula em crédito para ele repor.
       <div style="margin-top:8px"><button type="button" class="btn mini" style="background:var(--verde)" data-credito-modal>Converter em crédito</button></div></div>` : ""}
-    <div class="rodape">${base ? `<button type="button" class="btn perigo" data-excluir style="margin-right:auto">Excluir</button>` : ""}
+    <div class="rodape">${base ? `<button type="button" class="btn perigo" data-excluir style="margin-right:auto">${base.status === "a_repor" ? "Remover (não vai repor)" : "Excluir"}</button>` : ""}
       <button type="button" class="btn contorno" data-fechar>Voltar</button><button class="btn">Salvar</button></div></form>`, m => {
     m.querySelector("[data-fechar]").onclick = fecharModal;
     const cr = m.querySelector("[data-credito-modal]"); if (cr) cr.onclick = () => darCredito(base.id);
     const ex = m.querySelector("[data-excluir]");
-    if (ex) ex.onclick = async () => {
-      const ok = await perguntar({titulo: "Excluir esta aula?", perigo: true, ok: "Excluir",
-        texto: `<p>Ela some da agenda e do histórico. Se a ideia é só desmarcar sem cobrar, use “Desmarcada por mim” em <b>Situação</b>.</p>`});
-      if (ok) await rodar("prof_aula_excluir", {p_id: base.id}, "Aula excluída.");
-    };
+    if (ex) ex.onclick = () => removerAula(base.id);
     m.querySelector("#f-aula").onsubmit = async e => {
       e.preventDefault(); const f = new FormData(e.target);
       e.target.querySelector("button:not([type])").disabled = true;
@@ -992,7 +1016,7 @@ function novoLivreModal(ymd){
   abrirModal(`<h2>Novo horário livre</h2><p class="muted" style="margin-top:0">${esc(nomeDia(ymd))}, ${ddmm(ymd)}</p>
     <form id="f-livre"><div class="campos"><input type="hidden" name="data" value="${ymd}">
       <label class="campo">Hora<input type="time" name="hora" value="09:00" required></label>
-      <label class="campo">Duração<select name="dur">${[30,45,60,90].map(n => `<option ${n === 60 ? "selected" : ""}>${n}</option>`).join("")}</select></label>
+      <label class="campo">Duração<input type="number" name="dur" min="5" max="300" step="5" value="50" list="duracoes" required></label>
       <label class="campo">Repetir<select name="sem"><option value="1">só esse dia</option>${[2,3,4,6,8].map(n => `<option value="${n}">${n} semanas</option>`).join("")}</select></label></div>
     <div class="rodape"><button type="button" class="btn contorno" data-fechar>Voltar</button><button class="btn rosa">Abrir horário</button></div></form>`, m => {
     m.querySelector("[data-fechar]").onclick = fecharModal;
@@ -1045,7 +1069,7 @@ function addFixa(alunoId){
     <form id="f-fixa"><div class="campos">
       <label class="campo">Dia da semana<select name="dia">${[1,2,3,4,5,6,0].map(n => `<option value="${n}">${DIAS[n]}</option>`).join("")}</select></label>
       <label class="campo">Hora<input type="time" name="hora" value="19:00" required></label>
-      <label class="campo">Duração<select name="dur">${[30,45,60,90,120].map(n => `<option ${n === 60 ? "selected" : ""}>${n}</option>`).join("")}</select></label></div>
+      <label class="campo">Duração<input type="number" name="dur" min="5" max="300" step="5" value="50" list="duracoes" required></label></div>
     <div class="rodape"><button type="button" class="btn contorno" data-fechar>Voltar</button><button class="btn">Salvar aula fixa</button></div></form>`, m => {
     m.querySelector("[data-fechar]").onclick = fecharModal;
     m.querySelector("#f-fixa").onsubmit = e => {
@@ -1091,7 +1115,7 @@ function apiDemo(){
       db.lfeitos.add(lf.id + ymd); if (!ocupado(ini) && !db.livres.some(l => l.inicio === ini)) db.livres.push({id: uid(), inicio: ini, duracao_min: lf.duracao_min, fixo_id: lf.id});
     }
   };
-  const js = a => ({motivo_repor: a.motivo_repor || null, id: a.id, aluno_id: a.aluno_id, inicio: a.inicio, duracao_min: a.duracao_min, status: a.status, reagendamentos: a.reagendamentos, fixa: !!a.fixa_id, observacao: a.observacao, reposicao: !!a.reposicao, data_original: a.data_original || null});
+  const js = a => ({motivo_repor: a.motivo_repor || null, nota_aluno: a.nota_aluno || null, id: a.id, aluno_id: a.aluno_id, inicio: a.inicio, duracao_min: a.duracao_min, status: a.status, reagendamentos: a.reagendamentos, fixa: !!a.fixa_id, observacao: a.observacao, reposicao: !!a.reposicao, data_original: a.data_original || null});
   const fim = a => Date.parse(a.inicio) + a.duracao_min * 60000;
   const hist = (aluno_id, aula_id, acao, de, para, por, detalhe) => db.hist.unshift({aluno_id, aula_id, acao, de, para, por, detalhe, em: new Date(agora()).toISOString()});
   const prof = c => c === "demo" || erro("Chave da professora inválida.");
@@ -1149,7 +1173,7 @@ function apiDemo(){
       const l = db.livres.find(x => x.id === p_livre) || erro("Esse horário acabou de ser ocupado. Escolha outro.");
       if (Date.parse(l.inicio) <= agora() || ocupado(l.inicio)) erro("Esse horário acabou de ser ocupado. Escolha outro.");
       const antigo = a.inicio; Object.assign(a, {inicio: l.inicio, status: "agendada", reposicao: true});
-      db.livres = db.livres.filter(x => x !== l); hist(al.id, a.id, "repos", antigo, l.inicio, "aluno", "Reposição de aula");
+      db.livres = db.livres.filter(x => x !== l); hist(al.id, a.id, "repos", antigo, l.inicio, "aluno", a.motivo_repor === "bonus" ? "Aula bônus marcada" : a.motivo_repor === "manual" ? "Reposição marcada" : "Reposição de aula");
       return {ok: true};
     },
     prof_ferias_add({p_chave, p_de, p_ate}){
@@ -1177,7 +1201,7 @@ function apiDemo(){
     prof_painel({p_chave, p_de, p_ate}){
       prof(p_chave); gerar();
       return {agora: new Date(agora()).toISOString(), config: {...db.config, mes_pagamento: mesPag()}, livres_fixos: db.lfixos.map(x => ({...x})), ferias: [...db.ferias].sort((x, y) => x.de.localeCompare(y.de)),
-        pendentes: db.aulas.filter(a => a.status === "a_repor").sort((x, y) => x.inicio.localeCompare(y.inicio)).map(a => ({id: a.id, aluno_id: a.aluno_id, inicio: a.inicio})),
+        pendentes: db.aulas.filter(a => a.status === "a_repor").sort((x, y) => x.inicio.localeCompare(y.inicio)).map(js),
         alunos: [...db.alunos].sort((x, y) => (y.ativo - x.ativo) || x.nome.localeCompare(y.nome)).map(a => ({...a,
           fixas: db.fixas.filter(f => f.aluno_id === a.id).sort((x, y) => ((x.dia_semana + 6) % 7) - ((y.dia_semana + 6) % 7) || x.hora.localeCompare(y.hora)).map(f => ({id: f.id, dia_semana: f.dia_semana, hora: f.hora, duracao_min: f.duracao_min}))})),
         recentes: db.hist.filter(h => h.por === "aluno" && Date.parse(h.em) > agora() - 7 * H24).slice(0, 20).map(h => ({...h, nome: (db.alunos.find(a => a.id === h.aluno_id) || {}).nome, status_aula: (db.aulas.find(a => a.id === h.aula_id) || {}).status})),
@@ -1200,7 +1224,7 @@ function apiDemo(){
     prof_pagamentos({p_chave, p_mes}){
       prof(p_chave); const mes = p_mes.slice(0, 7) + "-01";
       return db.alunos.filter(a => a.ativo || db.pags[a.id + mes]).sort((x, y) => (y.ativo - x.ativo) || x.nome.localeCompare(y.nome)).map(a => ({aluno_id: a.id, nome: a.nome, ativo: a.ativo, valor_mensal: a.valor_mensal, aulas_por_mes: a.aulas_por_mes, ...pagDe(a.id, mes),
-        agendadas: db.aulas.filter(x => x.aluno_id === a.id && ["agendada", "cancelada_cobrada", "a_repor"].includes(x.status) && x.motivo_repor !== "bonus" && sp(x.inicio).ymd.slice(0, 7) === mes.slice(0, 7)).length,
+        agendadas: db.aulas.filter(x => x.aluno_id === a.id && ["agendada", "cancelada_cobrada", "a_repor"].includes(x.status) && x.motivo_repor !== "bonus" && x.motivo_repor !== "manual" && sp(x.inicio).ymd.slice(0, 7) === mes.slice(0, 7)).length,
         a_repor: db.aulas.filter(x => x.aluno_id === a.id && x.status === "a_repor" && sp(x.inicio).ymd.slice(0, 7) === mes.slice(0, 7)).length}));
     },
     prof_pagamento_salvar({p_chave, p_aluno, p_mes, p_valor, p_desconto, p_motivo, p_pago, p_aulas}){
@@ -1216,8 +1240,11 @@ function apiDemo(){
       if (a.status === "a_repor") erro("Essa aula já está para repor."); a.status = "a_repor"; a.motivo_repor = "credito"; hist(a.aluno_id, a.id, "credito", a.inicio, null, "professora"); return {ok: true}; },
     aluno_informar_pagamento({p_token}){ const al = alunoTok(p_token), mp = mesPag() || erro("O período de pagamento não está aberto agora.");
       db.pags[al.id + mp] = {...pagDe(al.id, mp), informado: true, informado_em: new Date().toISOString()}; hist(al.id, null, "pagou", ts(mp, "12:00"), null, "aluno", "Informou o pagamento"); return {ok: true}; },
+    prof_aula_repor_add({p_chave, p_aluno, p_qtd, p_tipo, p_nota, p_dur}){ prof(p_chave); const q = Math.max(Math.min(p_qtd || 1, 20), 1), tipo = p_tipo === "bonus" ? "bonus" : "manual", nota = (p_nota || "").trim() || null;
+      for (let i = 0; i < q; i++) db.aulas.push({id: uid(), aluno_id: p_aluno, inicio: new Date(agora()).toISOString(), duracao_min: p_dur || 50, status: "a_repor", motivo_repor: tipo, nota_aluno: nota, reagendamentos: 0, fixa_id: null, observacao: null, reposicao: false});
+      hist(p_aluno, null, tipo === "bonus" ? "bonus" : "repor_add", new Date(agora()).toISOString(), null, "professora", `${q} ${tipo === "bonus" ? "aula(s) bônus" : "aula(s) para repor"}${nota ? ` (${nota})` : ""}`); return {ok: true}; },
     prof_aula_bonus({p_chave, p_aluno, p_qtd}){ prof(p_chave); const q = Math.max(Math.min(p_qtd || 1, 10), 1);
-      for (let i = 0; i < q; i++) db.aulas.push({id: uid(), aluno_id: p_aluno, inicio: new Date(agora()).toISOString(), duracao_min: 60, status: "a_repor", motivo_repor: "bonus", reagendamentos: 0, fixa_id: null, observacao: null, reposicao: false});
+      for (let i = 0; i < q; i++) db.aulas.push({id: uid(), aluno_id: p_aluno, inicio: new Date(agora()).toISOString(), duracao_min: 50, status: "a_repor", motivo_repor: "bonus", reagendamentos: 0, fixa_id: null, observacao: null, reposicao: false});
       hist(p_aluno, null, "bonus", new Date(agora()).toISOString(), null, "professora", `${q} aula(s) bônus`); return {ok: true}; },
     prof_whatsapp({p_chave, p_numero}){ prof(p_chave); db.config.whatsapp = String(p_numero || "").replace(/\D/g, "") || null; return {ok: true}; },
     prof_texto_pagamento({p_chave, p_texto}){ prof(p_chave); db.config.texto_pagamento = (p_texto || "").trim() || null; return {ok: true}; },
@@ -1244,7 +1271,7 @@ function apiDemo(){
       if ((p_status || "agendada") === "agendada") db.livres = db.livres.filter(l => l.inicio !== ini);
       return {id};
     },
-    prof_aula_excluir({p_chave, p_id}){ prof(p_chave); const a = db.aulas.find(x => x.id === p_id); if (a) { if (a.fixa_id) a.status = "removida"; else db.aulas = db.aulas.filter(x => x !== a); } return {ok: true}; },
+    prof_aula_excluir({p_chave, p_id}){ prof(p_chave); const a = db.aulas.find(x => x.id === p_id); if (a) { hist(a.aluno_id, a.id, "removida", a.inicio, null, "professora", a.status === "a_repor" ? "Aula para repor removida pela professora" : "Aula removida pela professora"); if (a.fixa_id) a.status = "removida"; else db.aulas = db.aulas.filter(x => x !== a); } return {ok: true}; },
     prof_config({p_chave, p_liberar}){ prof(p_chave); db.config.liberar_ao_sair = p_liberar; return {ok: true}; }
   };
   apiDemo.db = db;
