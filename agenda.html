@@ -227,6 +227,28 @@ label.campo{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weigh
 .cal-dia.hoje{outline:2px solid var(--azul-claro)}
 .cal-dia i{position:absolute;top:3px;right:5px;font-style:normal;font-size:10px;opacity:.8}
 .cal-dia:disabled{cursor:default}
+.semana-card{margin-top:12px;padding:14px 14px 12px}
+.semana-tit{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 10px}
+.semana-tit b{font-family:var(--titulo);font-size:18px;font-weight:600}
+.semana-tit .muted{font-size:13px}
+.semana-aluno{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.sd{border:0;border-radius:14px;background:var(--cinza-claro);padding:8px 2px 7px;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--cinza);min-width:0}
+.sd small{font-size:11px;font-weight:800;text-transform:uppercase}
+.sd b{font-size:19px;color:var(--azul);font-weight:800;line-height:1.2}
+.sd span{font-size:11px;font-weight:800;white-space:nowrap}
+.sd:disabled{cursor:default;opacity:.75}
+.sd.marcada{background:var(--rosa-claro);color:var(--rosa-escuro);box-shadow:inset 0 0 0 2px var(--rosa)}
+.sd.feita{background:var(--verde-claro);color:var(--verde)}
+.sd.perdida{background:var(--vermelho-claro);color:var(--vermelho)}
+.sd.hoje{background:var(--azul);color:#fff;box-shadow:none}
+.sd.hoje b{color:#fff}
+.sd.hoje.marcada span{background:var(--rosa-forte);color:#fff;border-radius:999px;padding:0 6px}
+.semana-leg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:12px;color:var(--cinza);font-weight:700}
+.lg{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.lg.marcada{background:var(--rosa);box-shadow:inset 0 0 0 2px var(--rosa-forte)}.lg.feita{background:var(--verde-claro);box-shadow:inset 0 0 0 2px var(--verde)}.lg.perdida{background:var(--vermelho-claro);box-shadow:inset 0 0 0 2px var(--vermelho)}
+.card.aula.pisca{box-shadow:0 0 0 4px var(--rosa-forte);transition:box-shadow .3s}
+.repor-aluno{margin-top:12px;border:3px solid var(--vermelho);background:linear-gradient(135deg,#fff,var(--vermelho-claro));box-shadow:0 6px 24px rgba(201,81,109,.22)}
+.repor-aluno .titulo-secao{color:var(--vermelho);display:flex;align-items:center;gap:10px}
 .marcar-box{border:2px solid var(--rosa);background:linear-gradient(135deg,#fff,var(--rosa-claro));margin-top:12px}
 .repor-box{border:2px solid var(--amarelo-claro);background:linear-gradient(135deg,#fff,var(--amarelo-claro))}
 .item.livre-p{background:transparent;border:2px dashed var(--rosa-forte);color:var(--rosa-escuro)}
@@ -482,6 +504,21 @@ async function informarPagamento(){
   catch (e) { toast(e.message, true); }
   carregarAluno();
 }
+function semanaAluno(d){
+  const hoje = hojeSP(), porData = {};
+  for (const a of [...(d.passadas || []), ...d.aulas]) if (!["cancelada_prof", "removida", "a_repor"].includes(a.status)) (porData[sp(a.inicio).ymd] ||= []).push(a);
+  let dias = "";
+  for (let i = -3; i <= 3; i++) {
+    const ymd = somaDias(hoje, i), aulas = (porData[ymd] || []).sort((x, y) => x.inicio.localeCompare(y.inicio)), a = aulas[0];
+    const est = !a ? "" : ["falta", "cancelada_cobrada", "expirada"].includes(a.status) ? "perdida" : acabou(a) ? "feita" : "marcada";
+    dias += `<button class="sd ${ymd === hoje ? "hoje" : ""} ${est}" ${a && document.getElementById ? `data-ir="${a.id}"` : "disabled"} title="${a ? esc(quando(a.inicio)) : "Sem aula"}">
+      <small>${DIAS_C[dowDe(ymd)]}</small><b>${+ymd.slice(8)}</b><span>${a ? sp(a.inicio).hm : "·"}</span></button>`;
+  }
+  return `<div class="card semana-card"><div class="semana-tit"><b>Sua semana</b><span class="muted">${ymdCurto(somaDias(hoje, -3))} – ${ymdCurto(somaDias(hoje, 3))}</span></div>
+    <div class="semana-aluno">${dias}</div>
+    <div class="semana-leg"><span><i class="lg marcada"></i>aula marcada</span><span><i class="lg feita"></i>realizada</span><span><i class="lg perdida"></i>falta/cancelada</span></div></div>`;
+}
+const ymdCurto = ymd => `${+ymd.slice(8)} ${MESES[+ymd.slice(5, 7) - 1]}`;
 function cardMarcar(d, mesAtual){
   const lim = d.plano && d.plano.aulas;
   const conta = d.aulas.filter(a => sp(a.inicio).ymd.slice(0, 7) === mesAtual && ["agendada", "cancelada_cobrada", "falta", "expirada"].includes(a.status)
@@ -545,7 +582,7 @@ function abrirMarcar(){
     confirmar: {
       html: l => ({titulo: "Confirmar", botao: "Marcar aula",
         corpo: `<div class="troca" style="grid-template-columns:1fr"><div class="novo"><small>Nova aula</small><b>${esc(quando(l.inicio))}</b></div></div>
-          <div class="caixa-aviso" style="background:var(--azul-claro);color:var(--azul)">Depois de marcada, valem as regras de sempre: dá para reagendar com mais de 24h de antecedência, e cancelamento em cima da hora conta como aula dada.</div>`}),
+          <div class="caixa-aviso" style="background:var(--azul-claro);color:var(--azul)">Depois de marcada, valem as regras de sempre: dá para reagendar com mais de 24h de antecedência, e cancelamento em cima da hora conta como aula realizada.</div>`}),
       salvar: async l => { await API("aluno_marcar", {p_token: A.token, p_livre: l.id}); return "Aula marcada! 🌸"; }
     }});
 }
@@ -587,6 +624,10 @@ function desenharAluno(){
   $("#app").querySelectorAll("[data-mes]").forEach(b => b.onclick = () => { A.mes = b.dataset.mes; desenharAluno(); });
   $("#app").querySelectorAll("[data-reag]").forEach(b => b.onclick = () => abrirReagendar(b.dataset.reag));
   $("#app").querySelectorAll("[data-repor]").forEach(b => b.onclick = () => abrirReagendar(b.dataset.repor, true));
+  $("#app").querySelectorAll("[data-ir]").forEach(b => b.onclick = () => {
+    const el = document.getElementById("aula-" + b.dataset.ir);
+    if (el) { el.scrollIntoView({behavior: "smooth", block: "center"}); el.classList.add("pisca"); setTimeout(() => el.classList.remove("pisca"), 1600); }
+  });
   $("#app").querySelectorAll("[data-marcar]").forEach(b => b.onclick = abrirMarcar);
   $("#app").querySelectorAll("[data-paguei]").forEach(b => b.onclick = informarPagamento);
   $("#app").querySelectorAll("[data-canc]").forEach(b => b.onclick = () => abrirCancelar(b.dataset.canc));
@@ -597,19 +638,20 @@ function abaAulasAluno(d){
   const doMes = d.aulas.filter(a => sp(a.inicio).ymd.slice(0, 7) === mesAtual);
   const r = resumoMes(doMes);
   const cab = `<div class="card mes-cab"><div><small>Suas aulas de</small><h2>${nomeMes(mesAtual)}</h2>${d.plano && d.plano.aulas ? `<span class="muted">Seu plano: ${d.plano.aulas} aulas por mês</span>` : ""}</div>
-    <div class="resumo-mes"><span><b>${r.total}</b> aulas</span><span><b>${r.dadas}</b> já dadas</span><span><b>${r.proximas}</b> próximas</span></div></div>`;
-  const repor = (d.a_repor || []).length ? `<div class="card repor-box"><h2 class="titulo-secao">🎟️ Aulas para repor</h2>
-    <p class="sub">Escolha um novo horário para cada uma. Repor não gasta seus reagendamentos.${d.prazo_repor_dias ? ` Você tem até <b>${d.prazo_repor_dias} dias</b> para remarcar; depois disso a aula conta como dada.` : ""}</p>
+    <div class="resumo-mes"><span><b>${r.total}</b> aulas</span><span><b>${r.dadas}</b> já realizadas</span><span><b>${r.proximas}</b> próximas</span></div></div>`;
+  const repor = (d.a_repor || []).length ? `<div class="card repor-aluno"><h2 class="titulo-secao"><span class="exclama">!</span> Aulas para repor <span class="tag vermelho" style="margin:0">${d.a_repor.length}</span></h2>
+    <p class="sub">Escolha um novo horário para cada uma. Repor não gasta seus reagendamentos.${d.prazo_repor_dias ? ` Você tem até <b>${d.prazo_repor_dias} dias</b> para remarcar; depois disso a aula conta como realizada.` : ""}</p>
     <ul class="lista">${d.a_repor.map(a => `<li><span><span class="quando">${a.motivo_repor === "bonus" ? "🎁 Aula bônus" : a.motivo_repor === "manual" ? "🎟️ Aula para repor" : `Aula de ${esc(quandoCurto(a.inicio))}`}</span><br>${a.motivo_repor === "bonus" ? `<span class="tag rosa">presente da teacher</span>` : a.motivo_repor === "manual" ? "" : a.motivo_repor === "credito" ? `<span class="tag verde">crédito da teacher</span>` : `<span class="tag amarelo">teacher ausente</span>`}${a.nota_aluno ? ` <span class="tag">${esc(a.nota_aluno)}</span>` : ""} ${tagPrazo(a)}</span><span class="fim"><button class="btn mini rosa" data-repor="${a.id}">Escolher horário</button></span></li>`).join("")}</ul></div>` : "";
   const pgA = d.pagamento || {};
   const marcar = d.agenda_livre ? cardMarcar(d, mesAtual) : "";
+  const semana = semanaAluno(d);
   const pag = pgA.aberto && !pgA.pago && !pgA.informado ? `<button class="faixa-pag" data-aba="pagamento"><span class="exclama">!</span><span><b>Período de pagamento aberto</b><br>Toque aqui para ver o valor e enviar o comprovante</span><span>›</span></button>` : "";
-  if (!d.aulas.length) return pag + cab + marcar + repor + `<div class="card vazio"><b>Nenhuma aula este mês</b>Quando a teacher Jessy marcar suas aulas, elas aparecem aqui.</div>`;
-  return pag + cab + marcar + repor + `<p class="sub" style="margin-top:12px">Toque em <b>Reagendar</b> se não puder ir. Faltando menos de 24h, só dá para cancelar. Os meses anteriores ficam na aba <b>Histórico</b>.</p>` +
+  if (!d.aulas.length) return pag + cab + semana + marcar + repor + `<div class="card vazio"><b>Nenhuma aula este mês</b>Quando a teacher Jessy marcar suas aulas, elas aparecem aqui.</div>`;
+  return pag + cab + semana + marcar + repor + `<p class="sub" style="margin-top:12px">Toque em <b>Reagendar</b> se não puder ir. Faltando menos de 24h, só dá para cancelar. Os meses anteriores ficam na aba <b>Histórico</b>.</p>` +
     d.aulas.map(a => {
       const p = sp(a.inicio);
       const outroMes = (p.ymd.slice(0, 7) !== mesAtual ? `<span class="tag rosa">já é de ${nomeMes(p.ymd.slice(0, 7)).toLowerCase()}</span>` : "") + tagOrigem(a);
-      if (acabou(a)) return `<div class="card aula feita">
+      if (acabou(a)) return `<div class="card aula feita" id="aula-${a.id}">
         <div class="aula-data"><span class="dsem">${DIAS_C[p.dow]}</span><span class="dnum">${p.d}</span><span class="dmes">${MESES[p.m]}</span></div>
         <div class="aula-info"><div class="aula-hora">${p.hm} – ${fimHora(a.inicio, a.duracao_min)}</div><div class="tags">${outroMes}${rotuloStatus(a, "aluno")}${a.reagendamentos ? `<span class="tag amarelo">reagendada ${a.reagendamentos}×</span>` : ""}</div>
           ${a.status === "cancelada_cobrada" && Date.now() - Date.parse(a.inicio) < 7 * H24 ? `<div class="aviso">Foi um imprevisto? Mande o comprovante ou uma mensagem para a teacher. Ela pode transformar essa aula em crédito para repor.</div>` : ""}</div></div>`;
@@ -620,14 +662,14 @@ function abaAulasAluno(d){
         info = `<div class="aviso">Você pode reagendar até <b>${esc(limiteReag)}</b>.</div>`;
         botoes = `<button class="btn rosa" data-reag="${a.id}">↻ Reagendar</button>`;
       } else if (s === "limite") {
-        info = `<div class="aviso forte">Essa aula já foi reagendada 2 vezes: não pode mais ser reagendada. Se você faltar, ela conta como dada.</div>`;
+        info = `<div class="aviso forte">Essa aula já foi reagendada 2 vezes: não pode mais ser reagendada. Se você faltar, ela conta como realizada.</div>`;
       } else if (s === "cancelar") {
-        info = `<div class="aviso forte">Faltam menos de 24h: não dá mais para reagendar. Se cancelar, a aula conta como dada.</div>`;
+        info = `<div class="aviso forte">Faltam menos de 24h: não dá mais para reagendar. Se cancelar, a aula conta como realizada.</div>`;
         botoes = `<button class="btn contorno" data-canc="${a.id}">Cancelar aula</button>`;
       } else {
         info = `<div class="aviso">Sua aula está acontecendo agora. 🌸</div>`;
       }
-      return `<div class="card aula">
+      return `<div class="card aula" id="aula-${a.id}">
         <div class="aula-data"><span class="dsem">${DIAS_C[p.dow]}</span><span class="dnum">${p.d}</span><span class="dmes">${MESES[p.m]}</span></div>
         <div class="aula-info">
           <div class="aula-hora">${p.hm} – ${fimHora(a.inicio, a.duracao_min)}</div>
@@ -644,11 +686,11 @@ function abaAulasAluno(d){
 
 function rotuloStatus(a, quem){
   if (a.status === "a_repor") return `<span class="tag amarelo">A repor${quem === "prof" ? "" : " · escolha um horário"}</span>`;
-  if (a.status === "cancelada_cobrada") return `<span class="tag vermelho">Cancelada · conta como dada</span>`;
-  if (a.status === "expirada") return `<span class="tag vermelho">Não reposta · conta como dada</span>`;
-  if (a.status === "falta") return `<span class="tag vermelho">${quem === "prof" ? "Faltou" : "Falta"} · conta como dada</span>`;
+  if (a.status === "cancelada_cobrada") return `<span class="tag vermelho">Cancelada · conta como realizada</span>`;
+  if (a.status === "expirada") return `<span class="tag vermelho">Não reposta · conta como realizada</span>`;
+  if (a.status === "falta") return `<span class="tag vermelho">${quem === "prof" ? "Faltou" : "Falta"} · conta como realizada</span>`;
   if (a.status === "cancelada_prof") return `<span class="tag">${quem === "prof" ? "Desmarcada por você" : "Desmarcada pela teacher"}</span>`;
-  if (Date.parse(a.inicio) + a.duracao_min * 60000 <= agora()) return `<span class="tag verde">Dada ✓</span>`;
+  if (Date.parse(a.inicio) + a.duracao_min * 60000 <= agora()) return `<span class="tag verde">Realizada ✓</span>`;
   return `<span class="tag azul">Agendada</span>`;
 }
 function textoAcao(h, quem){
@@ -656,7 +698,7 @@ function textoAcao(h, quem){
   const sujeito = quem === "prof" ? "" : (h.por === "professora" ? "A teacher " : "Você ");
   switch (h.acao) {
     case "reagendou": return `${quem === "prof" ? "Reagendou" : sujeito + "reagendou"}: <b>${esc(de)}</b> → <b>${esc(para)}</b>`;
-    case "cancelou": return `${quem === "prof" ? "Cancelou" : sujeito + "cancelou"} a aula de <b>${esc(de)}</b> (conta como dada)`;
+    case "cancelou": return `${quem === "prof" ? "Cancelou" : sujeito + "cancelou"} a aula de <b>${esc(de)}</b> (conta como realizada)`;
     case "movida": return `${quem === "prof" ? "Você moveu" : "A teacher moveu"} a aula: <b>${esc(de)}</b> → <b>${esc(para)}</b>`;
     case "marcada": return `${quem === "prof" ? "Você marcou" : "A teacher marcou"} uma aula para <b>${esc(para)}</b>`;
     case "status": return `${quem === "prof" ? "Você mudou" : "A teacher mudou"} a aula de <b>${esc(de)}</b> para “${esc(nomeStatus(h.detalhe))}”`;
@@ -667,7 +709,7 @@ function textoAcao(h, quem){
     case "repor_add": return `${quem === "prof" ? "Você incluiu" : "A teacher incluiu"} ${esc(h.detalhe || "aulas para repor")} 🎟️`;
     case "removida": return `${quem === "prof" ? "Você removeu" : "A teacher removeu"} ${h.detalhe && h.detalhe.includes("repor") ? "a aula para repor" : "a aula"} de <b>${esc(de)}</b>`;
     case "marcou": return `${quem === "prof" ? "Marcou" : sujeito + "marcou"} uma aula para <b>${esc(para)}</b>`;
-    case "expirou": return `O prazo para repor a aula de <b>${esc(de)}</b> acabou (conta como dada)`;
+    case "expirou": return `O prazo para repor a aula de <b>${esc(de)}</b> acabou (conta como realizada)`;
     case "pagou": return `${quem === "prof" ? "Informou" : sujeito + "informou"} o pagamento de ${esc(nomeMes(sp(h.de).ymd.slice(0, 7)).toLowerCase())} 💰`;
     case "bonus": return `${quem === "prof" ? "Você deu" : "A teacher deu"} ${esc(h.detalhe || "aula bônus")} 🎁`;
     case "credito": return `${quem === "prof" ? "Você converteu" : "A teacher converteu"} a aula de <b>${esc(de)}</b> em crédito para repor`;
@@ -676,13 +718,13 @@ function textoAcao(h, quem){
     default: return esc(h.acao);
   }
 }
-function nomeStatus(s){ return ({agendada: "agendada", cancelada_cobrada: "cancelada (cobrada)", cancelada_prof: "desmarcada (sem cobrança)", a_repor: "a repor", falta: "faltou (conta como dada)", expirada: "não reposta (conta como dada)"})[s] || s; }
+function nomeStatus(s){ return ({agendada: "agendada", cancelada_cobrada: "cancelada (cobrada)", cancelada_prof: "desmarcada (sem cobrança)", a_repor: "a repor", falta: "faltou (conta como realizada)", expirada: "não reposta (conta como realizada)"})[s] || s; }
 
 function abaHistAluno(d){
   const g = {}; for (const a of d.passadas) (g[sp(a.inicio).ymd.slice(0, 7)] ||= []).push(a);
   const meses = Object.keys(g).sort().reverse();
   const aulas = meses.length ? meses.map(m => { const r = resumoMes(g[m]); return `<div class="card"><h2 class="titulo-secao">${nomeMes(m)} ${m.slice(0, 4)}</h2>
-      <div class="resumo-mes"><span><b>${r.dadas}</b> aulas dadas</span>${r.canceladas ? `<span><b>${r.canceladas}</b> falta(s)/cancelamento(s) em cima da hora</span>` : ""}</div>
+      <div class="resumo-mes"><span><b>${r.dadas}</b> aulas realizadas</span>${r.canceladas ? `<span><b>${r.canceladas}</b> falta(s)/cancelamento(s) em cima da hora</span>` : ""}</div>
       <ul class="lista">${g[m].map(a => `<li><span class="quando">${esc(quandoCurto(a.inicio))}</span><span class="fim">${rotuloStatus(a, "aluno")}</span></li>`).join("")}</ul></div>`; }).join("")
     : `<div class="card vazio"><b>Ainda não há meses anteriores</b>Quando o mês acabar, as aulas dele aparecem aqui.</div>`;
   const acoes = d.historico.length ? `<ul class="lista">${d.historico.map(h => `<li><span>${textoAcao(h, "aluno")}<br><span class="muted">em ${esc(quandoCurto(h.em))}</span></span></li>`).join("")}</ul>`
@@ -692,10 +734,10 @@ function abaHistAluno(d){
 function abaRegras(){
   return `<div class="card regras">
     <div class="regra"><div class="ico" style="background:var(--verde-claro)">↻</div><div><h3>Mais de 24h antes: reagendar</h3><p>Você pode trocar a aula por qualquer horário livre da teacher, até no mesmo dia.</p></div></div>
-    <div class="regra"><div class="ico" style="background:var(--rosa-claro)">2×</div><div><h3>Cada aula pode ser reagendada até 2 vezes</h3><p>Depois disso o direito de reagendar acaba, e se você faltar, a aula conta como dada.</p></div></div>
-    <div class="regra"><div class="ico" style="background:var(--vermelho-claro)">⏰</div><div><h3>Menos de 24h antes: só cancelar</h3><p>A aula pode ser cancelada, mas conta como aula dada e é cobrada normalmente.</p></div></div>
+    <div class="regra"><div class="ico" style="background:var(--rosa-claro)">2×</div><div><h3>Cada aula pode ser reagendada até 2 vezes</h3><p>Depois disso o direito de reagendar acaba, e se você faltar, a aula conta como realizada.</p></div></div>
+    <div class="regra"><div class="ico" style="background:var(--vermelho-claro)">⏰</div><div><h3>Menos de 24h antes: só cancelar</h3><p>A aula pode ser cancelada, mas conta como aula realizada e é cobrada normalmente.</p></div></div>
     ${A.dados && A.dados.janela_dias ? `<div class="regra"><div class="ico" style="background:var(--azul-claro)">📆</div><div><h3>Até ${A.dados.janela_dias} dias à frente</h3><p>Ao reagendar, repor ou marcar, você pode escolher horários livres da teacher em até ${A.dados.janela_dias} dias a partir de hoje.</p></div></div>` : ""}
-    ${A.dados && A.dados.prazo_repor_dias ? `<div class="regra"><div class="ico" style="background:var(--vermelho-claro)">⏳</div><div><h3>Prazo para repor: ${A.dados.prazo_repor_dias} dias</h3><p>Aulas em “Aulas para repor” precisam ser remarcadas em até ${A.dados.prazo_repor_dias} dias. Depois disso, a aula conta como dada.</p></div></div>` : ""}
+    ${A.dados && A.dados.prazo_repor_dias ? `<div class="regra"><div class="ico" style="background:var(--vermelho-claro)">⏳</div><div><h3>Prazo para repor: ${A.dados.prazo_repor_dias} dias</h3><p>Aulas em “Aulas para repor” precisam ser remarcadas em até ${A.dados.prazo_repor_dias} dias. Depois disso, a aula conta como realizada.</p></div></div>` : ""}
     <div class="regra"><div class="ico" style="background:var(--verde-claro)">🩺</div><div><h3>Imprevistos</h3><p>Cancelou em cima da hora por saúde (com comprovante/atestado) ou por um imprevisto genuíno, como falta de energia ou internet? Mande uma mensagem para a teacher pelo WhatsApp: ela pode transformar a aula em crédito para você repor.</p></div></div>
     <div class="regra"><div class="ico" style="background:var(--amarelo-claro)">🏖️</div><div><h3>Quando a teacher não puder dar aula</h3><p>A aula aparece em “Aulas para repor”. Você escolhe o novo horário, e isso não gasta seus reagendamentos.</p></div></div>
     <div class="regra"><div class="ico" style="background:var(--azul-claro)">🕑</div><div><h3>Horário de ${esc(nomeFuso(TZ))}</h3><p>Todos os horários desta página estão no horário de ${esc(nomeFuso(TZ))}${TZ !== "America/Sao_Paulo" ? ", onde você está" : ""}.</p></div></div>
@@ -727,7 +769,7 @@ function abrirReagendar(id, repor){
 async function abrirCancelar(id){
   const aula = A.dados.aulas.find(a => a.id === id); if (!aula) return;
   const ok = await perguntar({titulo: "Cancelar aula?", perigo: true, ok: "Cancelar mesmo assim",
-    texto: `<p>Aula de <b>${esc(quando(aula.inicio))}</b>.</p><div class="caixa-aviso vermelho">Faltam menos de 24h. Se você cancelar, <b>a aula conta como dada e será cobrada</b>.</div>
+    texto: `<p>Aula de <b>${esc(quando(aula.inicio))}</b>.</p><div class="caixa-aviso vermelho">Faltam menos de 24h. Se você cancelar, <b>a aula conta como realizada e será cobrada</b>.</div>
       <div class="caixa-aviso" style="background:var(--azul-claro);color:var(--azul)"><b>Foi um imprevisto?</b><br>
         🩺 Em caso de saúde, você pode enviar um comprovante ou atestado médico para a teacher pelo WhatsApp.<br>
         ⚡ Se for um imprevisto genuíno (falta de energia, de internet etc.), mande uma mensagem para a teacher também.<br>
@@ -996,7 +1038,7 @@ async function organizarMes(alunoId, mes){
     <div class="acoes" style="margin:0 0 10px">${meses.map(m => `<button class="btn mini ${m === mes ? "" : "claro"}" data-org-mes="${m}">${nomeMes(m)}</button>`).join("")}</div>
     <div class="caixa-aviso" style="margin-top:0;${plano && contam !== plano ? "" : "background:var(--verde-claro);color:#2f6b55"}">
       <b>${contam} aula${contam === 1 ? "" : "s"} em ${nomeMes(mes).toLowerCase()}</b>${plano ? ` · plano: ${plano} por mês${contam > plano ? " (tem aula a mais)" : contam < plano ? " (faltam aulas)" : " ✓"}` : ""}</div>
-    <p class="muted" style="margin:10px 0 0">Mude o dia, a hora ou a situação e pronto, salva sozinho. É assim que o aluno vai ver. Aulas sem mudança viram “Dada” sozinhas quando passam. Mudanças feitas por você não contam como reagendamento do aluno.</p>
+    <p class="muted" style="margin:10px 0 0">Mude o dia, a hora ou a situação e pronto, salva sozinho. É assim que o aluno vai ver. Aulas sem mudança viram “Realizada” sozinhas quando passam. Mudanças feitas por você não contam como reagendamento do aluno.</p>
     <ul class="lista" id="org-lista">${aulas.length ? aulas.map(linha).join("") : `<li class="muted">Nenhuma aula neste mês.</li>`}</ul>
     <form id="org-add" class="linha-form" style="margin-top:8px">
       <label class="campo">Nova aula: dia<input type="date" name="data" value="${ini}" min="${ini}" max="${fim}" required></label>
@@ -1053,10 +1095,10 @@ async function darCredito(id){
   if (ok) { fecharModal(); rodar("prof_aula_credito", {p_id: id}, "Pronto! A aula virou crédito para repor. 🎟️"); }
 }
 
-const OPC_SIT = [["agendada", "✓ Dada"], ["falta", "Faltou (conta como dada)"], ["a_repor", "A repor"], ["cancelada_cobrada", "Cancelada (cobrada)"], ["cancelada_prof", "Desmarcada por mim (sem cobrança)"], ["expirada", "Não reposta (conta como dada)"]];
+const OPC_SIT = [["agendada", "✓ Realizada"], ["falta", "Faltou (conta como realizada)"], ["a_repor", "A repor"], ["cancelada_cobrada", "Cancelada (cobrada)"], ["cancelada_prof", "Desmarcada por mim (sem cobrança)"], ["expirada", "Não reposta (conta como realizada)"]];
 function seletorSituacao(a){
   return `<select class="sit" data-sit="${a.id}" title="Situação da aula" style="border:2px solid var(--linha);border-radius:10px;padding:6px 8px;background:var(--creme);font-weight:700;font-size:13px">
-    ${OPC_SIT.map(([v, t]) => `<option value="${v}" ${a.status === v ? "selected" : ""}>${v === "agendada" && Date.parse(a.inicio) > agora() ? "Agendada (vira “Dada” sozinha)" : t}</option>`).join("")}</select>`;
+    ${OPC_SIT.map(([v, t]) => `<option value="${v}" ${a.status === v ? "selected" : ""}>${v === "agendada" && Date.parse(a.inicio) > agora() ? "Agendada (vira “Realizada” sozinha)" : t}</option>`).join("")}</select>`;
 }
 async function mudarSituacao(a, status, depois){
   try {
@@ -1071,7 +1113,7 @@ function cardRecentes(){
   const h = hojeSP();
   const lista = (P.dados.aulas || []).filter(a => sp(a.inicio).ymd < h || (sp(a.inicio).ymd === h && Date.parse(a.inicio) + a.duracao_min * 60000 <= agora()))
     .filter(a => a.status !== "removida" && !(a.status === "a_repor" && semData(a))).sort((x, y) => y.inicio.localeCompare(x.inicio));
-  return `<div class="card" style="margin-top:14px"><h2 class="titulo-secao">✅ Aulas que já passaram</h2><p class="sub">Últimos 3 dias. Marque se a aula foi dada, se o aluno faltou ou se vai repor.</p>
+  return `<div class="card" style="margin-top:14px"><h2 class="titulo-secao">✅ Aulas que já passaram</h2><p class="sub">Últimos 3 dias. Marque se a aula foi realizada, se o aluno faltou ou se vai repor.</p>
     ${lista.length ? `<ul class="lista">${lista.map(a => `<li style="flex-wrap:wrap"><span style="flex:1;min-width:150px"><b>${esc(nomeAluno(a.aluno_id))}</b><br><span class="muted">${esc(quandoCurto(a.inicio))}</span></span><span class="fim">${seletorSituacao(a)}</span></li>`).join("")}</ul>`
       : `<div class="vazio">Nenhuma aula nos últimos 3 dias.</div>`}</div>`;
 }
@@ -1152,7 +1194,7 @@ function abaHistProf(){
   const acoes = h.acoes.length ? `<ul class="lista">${h.acoes.map(x => `<li><span>${x.por === "aluno" ? "🙋 " : "👩‍🏫 "}${textoAcao(x, "prof")}<br><span class="muted">${esc(quandoCurto(x.em))}</span></span></li>`).join("")}</ul>` : `<div class="vazio">Nenhuma mudança.</div>`;
   return `<div class="card" style="margin-bottom:14px">${sel}</div>
     <div class="resumo">
-      <div class="numero"><b>${r.dadas}</b><span>aulas dadas</span></div>
+      <div class="numero"><b>${r.dadas}</b><span>aulas realizadas</span></div>
       <div class="numero"><b style="color:var(--vermelho)">${r.canceladas_cobradas}</b><span>canceladas (cobradas)</span></div>
       <div class="numero"><b style="color:var(--vermelho)">${r.faltas || 0}</b><span>faltas</span></div>
       <div class="numero"><b style="color:var(--vermelho)">${r.expiradas || 0}</b><span>não repostas no prazo</span></div>
@@ -1169,7 +1211,7 @@ function abaAjustes(){
       <span><b>Liberar o horário que o aluno deixou</b><br><span class="muted">Quando alguém reagenda ou cancela, o horário antigo vira “livre” para os outros alunos. Desligue se preferir abrir horários só manualmente.</span></span></label></div>
     <div class="card"><h2 class="titulo-secao">Até quando o aluno pode marcar</h2><p class="sub">Quantos dias à frente o aluno consegue escolher um horário ao reagendar, repor ou marcar aula. Os seus horários livres fixos ficam abertos por todo esse período.</p>
       <form id="form-janela" class="linha-form"><label class="campo" style="max-width:200px">Dias à frente<input type="number" name="dias" min="1" max="365" value="${P.dados.config.janela_dias ?? 30}"></label><button class="btn">Salvar</button></form></div>
-    <div class="card"><h2 class="titulo-secao">Prazo para repor</h2><p class="sub">Quantos dias o aluno tem para remarcar uma aula que está “para repor”. Depois disso, ela conta como dada. Use 0 para não ter prazo. Vale para as próximas aulas que entrarem para repor (para mudar o prazo de uma aula específica, abra a aula).</p>
+    <div class="card"><h2 class="titulo-secao">Prazo para repor</h2><p class="sub">Quantos dias o aluno tem para remarcar uma aula que está “para repor”. Depois disso, ela conta como realizada. Use 0 para não ter prazo. Vale para as próximas aulas que entrarem para repor (para mudar o prazo de uma aula específica, abra a aula).</p>
       <form id="form-prazo" class="linha-form"><label class="campo" style="max-width:200px">Dias<input type="number" name="dias" min="0" max="365" value="${P.dados.config.prazo_repor_dias ?? 30}"></label><button class="btn">Salvar</button></form></div>
     <div class="card"><h2 class="titulo-secao">Seu WhatsApp</h2><p class="sub">Aparece como botão para o aluno falar com você quando cancela em cima da hora.</p>
       <form id="form-zap" class="linha-form"><label class="campo">Número com DDD<input name="numero" inputmode="tel" placeholder="Ex.: 11 99999-8888" value="${esc(P.dados.config.whatsapp || "")}"></label><button class="btn">Salvar</button></form></div>
@@ -1196,8 +1238,8 @@ function editarAula(id, ymdNovo){
       <label class="campo">Hora<input type="time" name="hora" value="${p.hm}" required></label>
       <label class="campo">Duração (min)<input type="number" name="dur" min="5" max="300" step="5" value="${dur}" list="duracoes" required></label>
       ${base ? `<label class="campo">Situação<select name="status">
-          <option value="agendada" ${base.status === "agendada" ? "selected" : ""}>${Date.parse(base.inicio) < agora() ? "✓ Dada" : "Agendada"}</option>
-          <option value="falta" ${base.status === "falta" ? "selected" : ""}>Faltou (conta como dada)</option>
+          <option value="agendada" ${base.status === "agendada" ? "selected" : ""}>${Date.parse(base.inicio) < agora() ? "✓ Realizada" : "Agendada"}</option>
+          <option value="falta" ${base.status === "falta" ? "selected" : ""}>Faltou (conta como realizada)</option>
           <option value="cancelada_cobrada" ${base.status === "cancelada_cobrada" ? "selected" : ""}>Cancelada (cobrada)</option>
           <option value="cancelada_prof" ${base.status === "cancelada_prof" ? "selected" : ""}>Desmarcada por mim (sem cobrança)</option>
           <option value="a_repor" ${base.status === "a_repor" ? "selected" : ""}>A repor (o aluno escolhe novo horário)</option></select></label>
@@ -1394,7 +1436,7 @@ function apiDemo(){
     aluno_reagendar({p_token, p_aula, p_livre}){
       const al = alunoTok(p_token);
       const a = db.aulas.find(x => x.id === p_aula && x.aluno_id === al.id && x.status === "agendada") || erro("Aula não encontrada.");
-      if (Date.parse(a.inicio) - agora() <= H24) erro("Faltam menos de 24h para essa aula: não é mais possível reagendar, só cancelar (a aula conta como dada).");
+      if (Date.parse(a.inicio) - agora() <= H24) erro("Faltam menos de 24h para essa aula: não é mais possível reagendar, só cancelar (a aula conta como realizada).");
       if (a.reagendamentos >= 2) erro("Essa aula já foi reagendada 2 vezes. O direito de reagendamento acabou.");
       const l = db.livres.find(x => x.id === p_livre) || erro("Esse horário acabou de ser ocupado. Escolha outro.");
       if (Date.parse(l.inicio) <= agora()) erro("Esse horário já passou. Escolha outro.");
@@ -1433,7 +1475,7 @@ function apiDemo(){
       if (Date.parse(a.inicio) - agora() > H24) erro("Ainda faltam mais de 24h: por enquanto você pode reagendar essa aula.");
       a.status = "cancelada_cobrada";
       if (db.config.liberar_ao_sair) addLivre(a.inicio, a.duracao_min);
-      hist(al.id, a.id, "cancelou", a.inicio, null, "aluno", "Cancelada com menos de 24h: conta como aula dada");
+      hist(al.id, a.id, "cancelou", a.inicio, null, "aluno", "Cancelada com menos de 24h: conta como aula realizada");
       return {ok: true};
     },
     prof_painel({p_chave, p_de, p_ate}){
