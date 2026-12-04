@@ -16,10 +16,10 @@
   header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:18px}
   .logo{font-family:'Fraunces',serif;font-size:26px;font-weight:700}
   .logo span{color:var(--rosa-forte)}
-  .logo small{display:block;font:700 12px 'Nunito';letter-spacing:2px;text-transform:uppercase;color:var(--azul-suave)}
+  .logo small{display:block;font:700 12px 'Nunito',sans-serif;letter-spacing:2px;text-transform:uppercase;color:var(--azul-suave)}
   a.ver{font-weight:700;color:var(--azul-suave);font-size:14px}
   .abas{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
-  .aba{border:0;padding:11px 18px;border-radius:999px;background:#fff;color:var(--azul);font:800 15px 'Nunito';cursor:pointer;border:1.5px solid var(--linha)}
+  .aba{border:0;padding:11px 18px;border-radius:999px;background:#fff;color:var(--azul);font:800 15px 'Nunito',sans-serif;cursor:pointer;border:1.5px solid var(--linha)}
   .aba.ativa{background:var(--azul);color:#fff;border-color:var(--azul)}
   .badge{display:inline-block;min-width:22px;padding:0 7px;border-radius:999px;background:var(--rosa-forte);color:#fff;font-size:12px;margin-left:4px}
   .painel{display:none}.painel.ativo{display:block}
@@ -28,7 +28,7 @@
   .muted{color:var(--cinza);font-size:14px}
   select,input,textarea{font:inherit;color:var(--azul);padding:10px 12px;border:1.5px solid var(--linha);border-radius:10px;background:#fffafb}
   textarea{width:100%;min-height:70px}
-  button{font:700 14px 'Nunito';cursor:pointer;border-radius:10px;border:0;padding:10px 16px}
+  button{font:700 14px 'Nunito',sans-serif;cursor:pointer;border-radius:10px;border:0;padding:10px 16px}
   .btn{background:var(--azul);color:#fff}.btn:hover{background:var(--azul-suave)}
   .btn-sec{background:var(--rosa);color:var(--azul)}
   .btn-x{background:transparent;color:var(--erro);padding:6px 10px}
@@ -38,7 +38,23 @@
   .vaga{display:inline-flex;align-items:center;gap:4px;margin:0 8px 8px 0;padding:6px 6px 6px 14px;border-radius:999px;border:1.5px solid var(--azul);font-weight:800}
   .vaga.off{border-style:dashed;border-color:var(--cinza);color:var(--cinza);text-decoration:line-through}
   .vaga button{padding:4px 9px;border-radius:999px;font-size:12px}
-  .tog{background:var(--rosa-claro);color:var(--azul)}
+  .diasTabs{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:16px 0 6px}
+  .diaTab{background:#fff;border:1.5px solid var(--linha);color:var(--azul);padding:10px 4px;border-radius:12px;font-weight:800;position:relative}
+  .diaTab.ativo{background:var(--rosa);border-color:var(--rosa-forte)}
+  .diaTab .n{position:absolute;top:-7px;right:-5px;background:var(--azul);color:#fff;border-radius:999px;font-size:11px;min-width:20px;padding:1px 6px}
+  .periodo{margin-top:16px}
+  .periodo h4{margin:0 0 8px;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;color:var(--rosa-forte)}
+  .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px}
+  .slot{background:#fff;border:1.5px solid var(--linha);color:var(--cinza);padding:11px 0;border-radius:12px;font-weight:800;font-size:15px;transition:.12s}
+  .slot:hover{border-color:var(--rosa-forte);color:var(--azul)}
+  .slot.on{background:var(--azul);border-color:var(--azul);color:#fff;box-shadow:0 4px 12px rgba(29,40,71,.2)}
+  .slot.salvando{opacity:.5;pointer-events:none}
+  .outro{margin-top:18px;font-size:14px;color:var(--azul-suave)}
+  .outro summary{cursor:pointer;font-weight:700}
+  .resumoDia{display:flex;gap:10px;align-items:baseline;padding:8px 0;border-bottom:1px dashed var(--linha)}
+  .resumoDia:last-child{border-bottom:0}
+  .resumoDia b{min-width:80px}
+  @media(max-width:520px){.diasTabs{grid-template-columns:repeat(4,1fr)}}
   .filtros{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
   .filtro{background:#fff;border:1.5px solid var(--linha);color:var(--azul);border-radius:999px;padding:7px 14px}
   .filtro.ativo{background:var(--rosa);border-color:var(--rosa-forte)}
@@ -48,6 +64,7 @@
   .insc h3{margin:0;font-family:'Fraunces',serif;font-size:20px}
   .tags{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
   .tag{background:var(--rosa-claro);border:1px solid var(--linha);border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700}
+  .insc-top .tag{align-self:flex-start;white-space:nowrap}
   .tag.esp{background:#f2f4fa;border-color:#d5dbef}
   dl{display:grid;grid-template-columns:150px 1fr;gap:4px 12px;margin:10px 0;font-size:14px}
   dt{color:var(--cinza);font-weight:700}dd{margin:0;white-space:pre-wrap}
@@ -87,16 +104,20 @@
     <section class="painel ativo" id="p-vagas">
       <div class="card">
         <h2>Horários para novos alunos</h2>
-        <p class="muted">Só os horários <b>ativos</b> aparecem no formulário. Pausar esconde sem apagar (bom para quando a vaga foi preenchida e talvez volte). Horário de Brasília.</p>
-        <div class="addvaga">
-          <select id="novoDia">
-            <option value="1">Segunda</option><option value="2">Terça</option><option value="3">Quarta</option>
-            <option value="4">Quinta</option><option value="5">Sexta</option><option value="6">Sábado</option><option value="0">Domingo</option>
-          </select>
-          <input type="time" id="novaHora" value="07:00" step="300">
-          <button class="btn" id="btnAddVaga">+ Adicionar horário</button>
-        </div>
-        <div id="listaVagas"></div>
+        <p class="muted" style="margin-top:0">Escolha o dia e clique nos horários em que você tem vaga. <b>Azul = aparece no formulário.</b> Clicou de novo, sai. Salva sozinho. (Horário de Brasília)</p>
+        <div class="diasTabs" id="diasTabs"></div>
+        <div id="grade"></div>
+        <details class="outro">
+          <summary>Precisa de um horário quebrado (ex.: 07:15)?</summary>
+          <div class="addvaga" style="margin-top:10px">
+            <input type="time" id="novaHora" value="07:15" step="300">
+            <button class="btn" id="btnAddVaga">+ Adicionar neste dia</button>
+          </div>
+        </details>
+      </div>
+      <div class="card">
+        <h2>📋 Sua semana no formulário</h2>
+        <div id="resumo"></div>
       </div>
     </section>
 
@@ -172,22 +193,15 @@ async function entrar(k){
     console.error(e);
     lsSet('bloom_mat_chave','');
     $('app').style.display='none'; $('login').style.display='block';
-    $('loginErro').textContent = k ? 'Chave inválida ou sem conexão.' : '';
+    let msg = String(e.message || e);
+    try{ const j = JSON.parse(msg); msg = j.message || msg; }catch(_){}
+    $('loginErro').textContent = !k ? '' : (/Chave inv/.test(msg) ? 'Essa chave não confere. Confira se copiou certinho.' : 'Erro: ' + msg);
   }
 }
 async function recarregar(){ dados = await rpc('mat_admin_dados', { chave }); render(); }
 
 function render(){
-  // Vagas
-  const porDia = {};
-  dados.vagas.forEach(v => (porDia[v.dia_semana] ||= []).push(v));
-  const ordem = [1,2,3,4,5,6,0].filter(k => porDia[k]);
-  $('listaVagas').innerHTML = ordem.length ? ordem.map(k => `
-    <div class="dia"><b>${DIAS[k]}</b>
-      ${porDia[k].map(v => `<span class="vaga ${v.ativo?'':'off'}">${esc(v.hora)}
-        <button class="tog" data-tog="${v.id}" data-ativo="${v.ativo}">${v.ativo?'Pausar':'Ativar'}</button>
-        <button class="btn-x" data-del="${v.id}" title="Apagar">✕</button></span>`).join('')}
-    </div>`).join('') : '<p class="vazio">Nenhum horário cadastrado. Adicione acima. O formulário vai mostrar só a lista de espera.</p>';
+  renderVagas();
 
   // Interessados
   const novos = dados.inscricoes.filter(i => i.status==='novo').length;
@@ -242,19 +256,50 @@ $('filtros').onclick = e => {
   document.querySelectorAll('.filtro').forEach(x => x.classList.toggle('ativo', x===b));
   render();
 };
-$('btnAddVaga').onclick = async () => {
-  const hora = $('novaHora').value; if(!hora) return toast('Escolha a hora');
-  const dia = +$('novoDia').value;
-  if(dados.vagas.some(v => v.dia_semana===dia && v.hora===hora)) return toast('Esse horário já existe');
-  try{ await rpc('mat_admin_vaga_add', { chave, p_dia:dia, p_hora:hora }); await recarregar(); toast('Horário adicionado 🌸'); }
-  catch(e){ console.error(e); toast('Não consegui salvar'); }
-};
-$('listaVagas').onclick = async e => {
-  const t = e.target;
+let diaSel = 1;
+const CURTO = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+const PERIODOS = [['🌅 Manhã',6,12],['☀️ Tarde',12,18],['🌙 Noite',18,23]];
+const ativasDo = d => dados.vagas.filter(v => v.dia_semana===d && v.ativo);
+function renderVagas(){
+  $('diasTabs').innerHTML = [1,2,3,4,5,6,0].map(d => {
+    const n = ativasDo(d).length;
+    return `<button class="diaTab ${d===diaSel?'ativo':''}" data-dia="${d}">${CURTO[d]}${n?`<span class="n">${n}</span>`:''}</button>`;
+  }).join('');
+  const ligados = new Set(ativasDo(diaSel).map(v => v.hora));
+  const extras = dados.vagas.filter(v => v.dia_semana===diaSel).map(v => v.hora);
+  $('grade').innerHTML = PERIODOS.map(([nome,ini,fim]) => {
+    const horas = new Set();
+    for(let h=ini; h<fim; h++){ horas.add(String(h).padStart(2,'0')+':00'); horas.add(String(h).padStart(2,'0')+':30'); }
+    extras.forEach(x => { const h=+x.slice(0,2); if(h>=ini && h<fim) horas.add(x); });
+    return `<div class="periodo"><h4>${nome}</h4><div class="slots">${[...horas].sort().map(h =>
+      `<button class="slot ${ligados.has(h)?'on':''}" data-hora="${h}">${h}</button>`).join('')}</div></div>`;
+  }).join('');
+  const dias = [1,2,3,4,5,6,0].filter(d => ativasDo(d).length);
+  $('resumo').innerHTML = dias.length ? dias.map(d => `<div class="resumoDia"><b>${DIAS[d]}</b><span>${ativasDo(d).map(v=>esc(v.hora)).join(' · ')}</span></div>`).join('')
+    : '<p class="vazio">Nenhum horário marcado. O formulário vai mostrar só a lista de espera.</p>';
+}
+$('diasTabs').onclick = e => { const b=e.target.closest('.diaTab'); if(!b) return; diaSel=+b.dataset.dia; renderVagas(); };
+async function alternar(hora, btn){
+  const existentes = dados.vagas.filter(v => v.dia_semana===diaSel && v.hora===hora);
+  const ligado = existentes.some(v => v.ativo);
+  if(btn) btn.classList.add('salvando');
   try{
-    if(t.dataset.tog){ await rpc('mat_admin_vaga_ativo', { chave, p_id:+t.dataset.tog, p_ativo: t.dataset.ativo!=='true' }); await recarregar(); toast('Atualizado'); }
-    if(t.dataset.del && confirm('Apagar este horário?')){ await rpc('mat_admin_vaga_del', { chave, p_id:+t.dataset.del }); await recarregar(); toast('Apagado'); }
-  }catch(err){ console.error(err); toast('Não consegui salvar'); }
+    if(ligado){
+      for(const v of existentes) await rpc('mat_admin_vaga_del', { chave, p_id:v.id });
+    }else if(existentes.length){
+      await rpc('mat_admin_vaga_ativo', { chave, p_id:existentes[0].id, p_ativo:true });
+    }else{
+      await rpc('mat_admin_vaga_add', { chave, p_dia:diaSel, p_hora:hora });
+    }
+    await recarregar();
+    toast(ligado ? `${CURTO[diaSel]} ${hora} removido` : `${CURTO[diaSel]} ${hora} liberado 🌸`);
+  }catch(err){ console.error(err); toast('Não consegui salvar'); if(btn) btn.classList.remove('salvando'); }
+}
+$('grade').onclick = e => { const b=e.target.closest('.slot'); if(b) alternar(b.dataset.hora, b); };
+$('btnAddVaga').onclick = () => {
+  const hora = $('novaHora').value; if(!hora) return toast('Escolha a hora');
+  if(ativasDo(diaSel).some(v => v.hora===hora)) return toast('Esse horário já está marcado');
+  alternar(hora, null);
 };
 $('listaInsc').addEventListener('change', async e => {
   const id = e.target.dataset.status; if(!id) return;
