@@ -6,6 +6,13 @@
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
 <title>Agenda · Bloom in English</title>
+<meta name="theme-color" content="#f6d5df">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Agenda Bloom">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="apple-touch-icon" href="icone-agenda-180.png">
+<link rel="icon" type="image/png" href="icone-agenda-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -260,6 +267,9 @@ label.campo{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weigh
 .card.aula.pisca{box-shadow:0 0 0 4px var(--rosa-forte);transition:box-shadow .3s}
 .repor-aluno{margin:0 0 12px;border:3px solid var(--vermelho);background:linear-gradient(135deg,#fff,var(--vermelho-claro));box-shadow:0 6px 24px rgba(201,81,109,.22)}
 .repor-aluno .titulo-secao{color:var(--vermelho);display:flex;align-items:center;gap:10px}
+.app-box{position:relative;margin-top:12px;border:2px dashed var(--rosa)}
+.app-x{position:absolute;top:8px;right:8px}
+.ico-share{display:inline-block;border:1.5px solid currentColor;border-radius:4px;padding:0 3px;font-size:11px}
 .marcar-box{border:2px solid var(--rosa);background:linear-gradient(135deg,#fff,var(--rosa-claro));margin-top:12px}
 .repor-box{border:2px solid var(--amarelo-claro);background:linear-gradient(135deg,#fff,var(--amarelo-claro))}
 .item.livre-p{background:transparent;border:2px dashed var(--rosa-forte);color:var(--rosa-escuro)}
@@ -434,6 +444,43 @@ function topo(titulo, sub, escolher){
     <span class="chip-tz" title="Todos os horários desta página estão no horário de ${esc(nomeFuso(TZ))}">🕑 Horário de ${esc(nomeFuso(TZ))}</span></header>`;
 }
 
+/* ============================== app no celular ============================== */
+const guardar = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
+const ler = k => { try { return localStorage.getItem(k); } catch { return null; } };
+const ehApp = () => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+const ehIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+let pedidoInstalar = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); pedidoInstalar = e; document.querySelectorAll("[data-instalar]").forEach(b => b.classList.remove("oculto")); });
+function prepararApp(nomeApp){
+  // cada link vira o seu próprio app: o ícone abre sempre esta mesma agenda
+  guardar("bloom_link", location.hash);
+  const base = location.href.split("#")[0], dir = base.slice(0, base.lastIndexOf("/") + 1);
+  const man = {name: nomeApp, short_name: "Agenda Bloom", start_url: location.href, scope: dir, display: "standalone",
+    background_color: "#fffafc", theme_color: "#f6d5df", lang: "pt-BR",
+    icons: [{src: dir + "icone-agenda-192.png", sizes: "192x192", type: "image/png", purpose: "any maskable"},
+            {src: dir + "icone-agenda-512.png", sizes: "512x512", type: "image/png", purpose: "any maskable"}]};
+  let l = document.querySelector("link[rel=manifest]");
+  if (!l) { l = document.createElement("link"); l.rel = "manifest"; document.head.appendChild(l); }
+  l.href = URL.createObjectURL(new Blob([JSON.stringify(man)], {type: "application/manifest+json"}));
+}
+function cardInstalar(quem){
+  if (ehApp() || ler("bloom_sem_aviso_app") === "1") return "";
+  const passos = ehIOS()
+    ? `No <b>Safari</b>, toque em <b>Compartilhar</b> <span class="ico-share">⬆︎</span> e depois em <b>“Adicionar à Tela de Início”</b>.`
+    : `No <b>Chrome</b>, toque no menu <b>⋮</b> e depois em <b>“Adicionar à tela inicial”</b> (ou “Instalar app”).`;
+  return `<div class="card app-box"><button class="btn-x app-x" data-sem-app title="Não mostrar mais">×</button>
+    <div style="display:flex;gap:12px;align-items:center"><img src="icone-agenda-192.png" alt="" width="46" height="46" style="border-radius:12px;flex:none" onerror="this.remove()">
+    <div><b>📲 Coloque ${quem === "prof" ? "o painel" : "a agenda"} na tela inicial</b><br><span class="muted">${quem === "prof" ? "Abra o seu painel" : "Abra suas aulas"} como um app, direto do celular.</span></div></div>
+    <div class="acoes" style="margin-top:10px"><button class="btn mini rosa ${pedidoInstalar ? "" : "oculto"}" data-instalar>Instalar app</button>
+    <button class="btn mini contorno" data-como-app>Como fazer</button></div>
+    <p class="muted oculto" data-passos style="margin:10px 0 0">${passos}</p></div>`;
+}
+function ligarInstalar(raiz){
+  raiz.querySelectorAll("[data-sem-app]").forEach(b => b.onclick = () => { guardar("bloom_sem_aviso_app", "1"); b.closest(".app-box").remove(); });
+  raiz.querySelectorAll("[data-como-app]").forEach(b => b.onclick = () => b.closest(".app-box").querySelector("[data-passos]").classList.toggle("oculto"));
+  raiz.querySelectorAll("[data-instalar]").forEach(b => b.onclick = async () => { if (!pedidoInstalar) return; pedidoInstalar.prompt(); await pedidoInstalar.userChoice.catch(() => null); pedidoInstalar = null; b.classList.add("oculto"); });
+}
+
 /* ============================== conexão ============================== */
 let API = null;
 function apiSupabase(){
@@ -457,6 +504,7 @@ const A = {token: null, dados: null, aba: "aulas", mes: null};
 
 async function iniciarAluno(token){
   A.token = token; A.mes = null; A.aba = "aulas";
+  prepararApp("Agenda Bloom in English");
   document.title = "Minhas aulas · Bloom in English";
   await carregarAluno();
 }
@@ -648,6 +696,7 @@ function desenharAluno(){
     if (el) { el.scrollIntoView({behavior: "smooth", block: "center"}); el.classList.add("pisca"); setTimeout(() => el.classList.remove("pisca"), 1600); }
   });
   $("#app").querySelectorAll("[data-marcar]").forEach(b => b.onclick = abrirMarcar);
+  ligarInstalar($("#app"));
   $("#app").querySelectorAll("[data-paguei]").forEach(b => b.onclick = informarPagamento);
   $("#app").querySelectorAll("[data-canc]").forEach(b => b.onclick = () => abrirCancelar(b.dataset.canc));
 }
@@ -665,8 +714,8 @@ function abaAulasAluno(d){
   const marcar = d.agenda_livre ? cardMarcar(d, mesAtual) : "";
   const semana = semanaAluno(d);
   const pag = pgA.aberto && !pgA.pago && !pgA.informado ? `<button class="faixa-pag" data-aba="pagamento"><span class="exclama">!</span><span><b>Período de pagamento aberto</b><br>Toque aqui para ver o valor e enviar o comprovante</span><span>›</span></button>` : "";
-  if (!d.aulas.length) return pag + repor + cab + semana + marcar + `<div class="card vazio"><b>Nenhuma aula este mês</b>Quando a teacher Jessy marcar suas aulas, elas aparecem aqui.</div>`;
-  return pag + repor + cab + semana + marcar + `<p class="sub" style="margin-top:12px">Toque em <b>Reagendar</b> se não puder ir. Faltando menos de 24h, só dá para cancelar. Os meses anteriores ficam na aba <b>Histórico</b>.</p>` +
+  if (!d.aulas.length) return pag + repor + cab + semana + marcar + cardInstalar("aluno") + `<div class="card vazio"><b>Nenhuma aula este mês</b>Quando a teacher Jessy marcar suas aulas, elas aparecem aqui.</div>`;
+  return pag + repor + cab + semana + marcar + cardInstalar("aluno") + `<p class="sub" style="margin-top:12px">Toque em <b>Reagendar</b> se não puder ir. Faltando menos de 24h, só dá para cancelar. Os meses anteriores ficam na aba <b>Histórico</b>.</p>` +
     d.aulas.map(a => {
       const p = sp(a.inicio);
       const outroMes = (p.ymd.slice(0, 7) !== mesAtual ? `<span class="tag rosa">já é de ${nomeMes(p.ymd.slice(0, 7)).toLowerCase()}</span>` : "") + tagOrigem(a);
@@ -805,6 +854,7 @@ const P = {chave: null, aba: "hoje", semana: null, dados: null, alunoHist: null,
 
 async function iniciarProf(chave){
   usarFuso("America/Sao_Paulo");
+  prepararApp("Painel · Bloom in English");
   P.chave = chave; P.semana = inicioSemana(hojeSP());
   document.title = "Painel da professora · Bloom in English";
   await carregarProf();
@@ -886,6 +936,7 @@ function ligarProf(){
   });
   const flf = $("#form-livre-fixo"); if (flf) flf.onsubmit = e => { e.preventDefault(); const f = new FormData(flf);
     rodar("prof_livre_fixo_add", {p_dia: +f.get("dia"), p_hora: f.get("hora"), p_dur: +f.get("dur"), p_aluno: f.get("para") || null}, "Horário livre fixo criado! 🌸"); };
+  ligarInstalar(app);
   const fjn = $("#form-janela"); if (fjn) fjn.onsubmit = e => { e.preventDefault(); rodar("prof_janela", {p_dias: +new FormData(fjn).get("dias") || 30}, "Salvo! Os alunos já podem marcar dentro desse período."); };
   const fpz = $("#form-prazo"); if (fpz) fpz.onsubmit = e => { e.preventDefault(); rodar("prof_prazo_repor", {p_dias: +new FormData(fpz).get("dias") || 0}, "Prazo salvo."); };
   const fz = $("#form-zap"); if (fz) fz.onsubmit = e => { e.preventDefault(); rodar("prof_whatsapp", {p_numero: new FormData(fz).get("numero")}, "WhatsApp salvo."); };
@@ -1234,6 +1285,7 @@ function abaAjustes(){
       <form id="form-prazo" class="linha-form"><label class="campo" style="max-width:200px">Dias<input type="number" name="dias" min="0" max="365" value="${P.dados.config.prazo_repor_dias ?? 30}"></label><button class="btn">Salvar</button></form></div>
     <div class="card"><h2 class="titulo-secao">Seu WhatsApp</h2><p class="sub">Aparece como botão para o aluno falar com você quando cancela em cima da hora.</p>
       <form id="form-zap" class="linha-form"><label class="campo">Número com DDD<input name="numero" inputmode="tel" placeholder="Ex.: 11 99999-8888" value="${esc(P.dados.config.whatsapp || "")}"></label><button class="btn">Salvar</button></form></div>
+    ${cardInstalar("prof")}
     <div class="card"><h2 class="titulo-secao">Seu link</h2><p class="muted" style="margin:0">Este painel abre com a sua chave secreta, que está no endereço da página. <b>Não compartilhe esse link</b> — salve nos favoritos. Os alunos recebem só os links deles (aba Alunos).</p></div>`;
 }
 
@@ -1621,6 +1673,7 @@ function rota(){
     return;
   }
   API = apiSupabase();
+  if (!h && !q.get("a") && !q.get("p")) { const salvo = ler("bloom_link"); if (salvo && /^#(a|p)=/.test(salvo)) { location.replace(location.pathname + location.search + salvo); return; } }
   const tokA = h.startsWith("a=") ? h.slice(2) : q.get("a");
   const tokP = h.startsWith("p=") ? h.slice(2) : q.get("p");
   if (tokA) return iniciarAluno(tokA);
