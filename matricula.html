@@ -38,15 +38,23 @@
   .escondido{display:none}
   .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
 
-  .dias{display:grid;gap:12px}
-  .dia{border:1.5px solid var(--linha);border-radius:14px;padding:12px 14px;background:var(--rosa-claro)}
-  .dia b{display:block;margin-bottom:8px}
+  .semana{display:flex;gap:8px;flex-wrap:wrap}
+  .dia{flex:1 1 0;min-width:62px;max-width:96px;background:#fff;border:1.5px solid var(--linha);border-radius:14px;padding:10px 4px 8px;
+       text-align:center;cursor:pointer;color:var(--azul);font:inherit;position:relative;transition:.15s}
+  .dia small{display:block;font-size:11px;color:var(--cinza);font-weight:700;letter-spacing:.5px}
+  .dia b{display:block;font-size:17px;font-weight:800}
+  .dia:hover{border-color:var(--rosa-forte)}
+  .dia.aberto{background:var(--rosa);border-color:var(--rosa-forte)}
+  .dia .n{position:absolute;top:-8px;right:-6px;background:var(--azul);color:#fff;border-radius:999px;font-size:11px;font-weight:800;min-width:20px;padding:1px 6px}
+  .horas{margin-top:12px;padding:14px;border-radius:14px;background:var(--rosa-claro);border:1.5px dashed var(--linha)}
+  .horas .tit{font-weight:800;font-size:14px;margin-bottom:8px}
   .chips{display:flex;flex-wrap:wrap;gap:8px}
-  .chip input{display:none}
-  .chip span{display:inline-block;padding:8px 16px;border-radius:999px;border:1.5px solid var(--rosa-forte);
-             background:#fff;font-weight:700;cursor:pointer;transition:.15s;user-select:none}
-  .chip input:checked + span{background:var(--azul);border-color:var(--azul);color:#fff}
-  .chip span:hover{transform:translateY(-1px)}
+  .chip{padding:8px 16px;border-radius:999px;border:1.5px solid var(--rosa-forte);background:#fff;font:700 15px 'Nunito',sans-serif;color:var(--azul);cursor:pointer;transition:.15s}
+  .chip.on{background:var(--azul);border-color:var(--azul);color:#fff}
+  .chip:hover{transform:translateY(-1px)}
+  .escolhidos{margin-top:12px;font-size:14px;color:var(--azul-suave)}
+  .escolhidos .tag{display:inline-flex;align-items:center;gap:6px;background:var(--azul);color:#fff;border-radius:999px;padding:4px 6px 4px 12px;margin:4px 6px 0 0;font-weight:700;font-size:13px}
+  .escolhidos .tag button{border:0;background:rgba(255,255,255,.2);color:#fff;border-radius:999px;width:20px;height:20px;cursor:pointer;font-size:12px;line-height:1}
   .carregando{color:var(--cinza);font-style:italic}
 
   .opcoes{display:grid;gap:8px}
@@ -122,8 +130,8 @@
 
     <div class="card">
       <h2>🕗 Horários disponíveis</h2>
-      <p class="lead" style="margin-bottom:14px">Marque todos os horários que funcionam para você <b>(horário de Brasília)</b>.</p>
-      <div id="vagas" class="dias"><p class="carregando">Carregando horários…</p></div>
+      <p class="lead" style="margin-bottom:14px">Toque em um dia para ver os horários e marque todos que funcionam para você. Pode escolher em vários dias! <b>(horário de Brasília)</b></p>
+      <div id="vagas"><p class="carregando">Carregando horários…</p></div>
 
       <div class="espera">
         <label class="consent" style="color:var(--azul);font-weight:700">
@@ -235,21 +243,44 @@ async function rpc(fn, body){
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+const CURTO = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+let porDia = {}, ordemDias = [], diaAberto = null;
+const escolhidos = new Set();
+const chaveDe = (d,h) => DIAS[d]+' '+h;
+function renderSemana(){
+  const sem = ordemDias.map(d => {
+    const n = porDia[d].filter(h => escolhidos.has(chaveDe(d,h))).length;
+    return `<button type="button" class="dia ${d===diaAberto?'aberto':''}" data-dia="${d}"><b>${CURTO[d]}</b><small>${porDia[d].length} ${porDia[d].length>1?'horários':'horário'}</small>${n?`<span class="n">${n}</span>`:''}</button>`;
+  }).join('');
+  const horas = diaAberto===null ? '' : `<div class="horas"><div class="tit">${DIAS[diaAberto]}${diaAberto>=1&&diaAberto<=5?'-feira':''}</div><div class="chips">${
+    porDia[diaAberto].map(h => `<button type="button" class="chip ${escolhidos.has(chaveDe(diaAberto,h))?'on':''}" data-hora="${esc(h)}">${esc(h)}</button>`).join('')}</div></div>`;
+  const ord = k => { const [dn,h]=k.split(' '); const i=DIAS.indexOf(dn); return (i===0?7:i)+h; };
+  const lista = [...escolhidos].sort((a,b)=>ord(a)<ord(b)?-1:1);
+  const esc2 = lista.length ? `<div class="escolhidos">Você escolheu:<br>${lista.map(k=>`<span class="tag">${esc(k)}<button type="button" data-tirar="${esc(k)}" aria-label="Tirar">✕</button></span>`).join('')}</div>` : '';
+  $('vagas').innerHTML = `<div class="semana">${sem}</div>${horas}${esc2}`;
+}
+$('vagas').addEventListener('click', e => {
+  const dia = e.target.closest('.dia'), chip = e.target.closest('.chip'), tirar = e.target.closest('[data-tirar]');
+  if(dia){ diaAberto = +dia.dataset.dia; }
+  else if(chip){ const k = chaveDe(diaAberto, chip.dataset.hora); escolhidos.has(k) ? escolhidos.delete(k) : escolhidos.add(k); }
+  else if(tirar){ escolhidos.delete(tirar.dataset.tirar); }
+  else return;
+  renderSemana();
+});
+
 async function carregar(){
   try{
     const d = await rpc('mat_publico');
     cfg.whatsapp = d.whatsapp || ''; cfg.mensagem = d.mensagem || '';
-    const porDia = {};
+    porDia = {};
     (d.vagas || []).forEach(v => (porDia[v.dia_semana] ||= []).push(v.hora));
-    const ordem = [1,2,3,4,5,6,0].filter(k => porDia[k]);
-    if(!ordem.length){
+    ordemDias = [1,2,3,4,5,6,0].filter(k => porDia[k]);
+    if(!ordemDias.length){
       $('vagas').innerHTML = '<p class="carregando">No momento todos os horários estão preenchidos 💛 Entre na lista de espera abaixo que eu te aviso quando abrir uma vaga!</p>';
       return;
     }
-    $('vagas').innerHTML = ordem.map(k => `
-      <div class="dia"><b>${DIAS[k]}</b><div class="chips">
-        ${porDia[k].map(h => `<label class="chip"><input type="checkbox" name="horario" value="${esc(DIAS[k]+' '+h)}"><span>${esc(h)}</span></label>`).join('')}
-      </div></div>`).join('');
+    diaAberto = ordemDias[0];
+    renderSemana();
   }catch(e){
     console.error(e);
     $('vagas').innerHTML = '<p class="carregando">Não consegui carregar os horários agora. Você pode escrever sua preferência na lista de espera abaixo. 💛</p>';
@@ -267,7 +298,7 @@ $('form').addEventListener('submit', async e => {
   $('erro').textContent = '';
   if(document.querySelector('[name=site]').value) return; // robô
   const nome = $('nome').value.trim(), whatsapp = $('whatsapp').value.trim();
-  const horarios = [...document.querySelectorAll('[name=horario]:checked')].map(i => i.value);
+  const horarios = [...escolhidos];
   const idade = parseInt($('idade').value, 10);
   if(!nome){ $('erro').textContent = 'Escreva seu nome, por favor.'; $('nome').focus(); return; }
   if(!whatsapp){ $('erro').textContent = 'Coloque seu telefone/WhatsApp, por favor.'; $('whatsapp').focus(); return; }
