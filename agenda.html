@@ -202,6 +202,32 @@ label.campo{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weigh
 .tabela td{padding:10px 6px;border-bottom:1px dashed var(--linha);vertical-align:middle}
 .tabela td.num,.tabela th.num{text-align:right;white-space:nowrap}
 @media(max-width:700px){.tabela .esconde{display:none}}
+.modal{overflow-x:hidden}
+#tela{overflow:hidden}
+.tela.vai{animation:desliza-vai .22s ease-out}
+.tela.volta{animation:desliza-volta .22s ease-out}
+@keyframes desliza-vai{from{transform:translateX(40px);opacity:0}}
+@keyframes desliza-volta{from{transform:translateX(-40px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.tela.vai,.tela.volta{animation:none}}
+.tela-cab{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.tela-cab h2{margin:0}
+.btn-voltar{border:0;background:var(--rosa-claro);color:var(--rosa-escuro);width:38px;height:38px;border-radius:50%;font-size:24px;font-weight:800;line-height:1;flex:none}
+.btn-voltar:hover{background:var(--rosa)}
+.horas.grandes{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}
+.horas.grandes .hora-btn{padding:14px 8px;font-size:18px;display:flex;flex-direction:column;align-items:center;gap:2px}
+.horas.grandes .hora-btn small{font-size:11px;color:var(--cinza);font-weight:700}
+.cal-cab{display:flex;align-items:center;justify-content:space-between;margin:6px 0 10px}
+.cal-cab b{font-family:var(--titulo);font-size:20px;font-weight:600}
+.cal-grade{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center}
+.cal-sem{font-size:12px;font-weight:800;color:var(--cinza);padding:4px 0}
+.cal-dia{position:relative;aspect-ratio:1;border:0;border-radius:12px;background:transparent;color:#c3c6d3;font-weight:800;font-size:15px}
+.cal-dia.tem{background:var(--rosa-claro);color:var(--rosa-escuro);border:2px solid var(--rosa)}
+.cal-dia.tem:hover{border-color:var(--rosa-forte)}
+.cal-dia.sel{background:var(--rosa-forte);color:#fff;border-color:var(--rosa-forte)}
+.cal-dia.hoje{outline:2px solid var(--azul-claro)}
+.cal-dia i{position:absolute;top:3px;right:5px;font-style:normal;font-size:10px;opacity:.8}
+.cal-dia:disabled{cursor:default}
+.marcar-box{border:2px solid var(--rosa);background:linear-gradient(135deg,#fff,var(--rosa-claro));margin-top:12px}
 .repor-box{border:2px solid var(--amarelo-claro);background:linear-gradient(135deg,#fff,var(--amarelo-claro))}
 .item.livre-p{background:transparent;border:2px dashed var(--rosa-forte);color:var(--rosa-escuro)}
 .item .mini{font-size:11px;opacity:.85;font-weight:700}
@@ -456,6 +482,73 @@ async function informarPagamento(){
   catch (e) { toast(e.message, true); }
   carregarAluno();
 }
+function cardMarcar(d, mesAtual){
+  const lim = d.plano && d.plano.aulas;
+  const conta = d.aulas.filter(a => sp(a.inicio).ymd.slice(0, 7) === mesAtual && ["agendada", "cancelada_cobrada", "falta", "expirada"].includes(a.status)
+    && !a.reposicao && a.motivo_repor !== "bonus" && a.motivo_repor !== "manual").length;
+  const cheio = lim && conta >= lim;
+  return `<div class="card marcar-box"><h2 class="titulo-secao">📅 Marcar aula</h2>
+    <p class="sub">Escolha um dos horários livres da teacher quando puder.${lim ? ` Você pode marcar até <b>${lim} aulas por mês</b>.` : ""}</p>
+    ${lim ? `<div class="resumo-mes"><span><b>${conta}</b> de ${lim} marcadas em ${nomeMes(mesAtual).toLowerCase()}</span></div>` : ""}
+    <div class="acoes"><button class="btn rosa" data-marcar>${cheio ? "Marcar aula para o próximo mês" : "📅 Marcar aula"}</button></div>
+    ${cheio ? `<p class="muted" style="margin:8px 0 0">As aulas de ${nomeMes(mesAtual).toLowerCase()} já estão completas. 🌸</p>` : ""}</div>`;
+}
+// seletor de horário em calendário: calendário → horários do dia → confirmar (deslizando)
+function escolherHorario({titulo, sub = "", livres, confirmar}){
+  const grupos = porDia(livres), hoje = hojeSP();
+  const meses = [...new Set([hoje.slice(0, 7), ...Object.keys(grupos).map(d => d.slice(0, 7))])].sort();
+  let mes = (Object.keys(grupos).sort()[0] || hoje).slice(0, 7), dia = null;
+  abrirModal(`<div id="tela"></div>`, m => {
+    const tela = $("#tela", m);
+    const cab = (voltar, t) => `<div class="tela-cab">${voltar ? `<button class="btn-voltar" data-voltar aria-label="Voltar">‹</button>` : ""}<h2>${t}</h2></div>`;
+    const mostrar = (html, dir) => { tela.innerHTML = html; tela.className = "tela " + (dir < 0 ? "volta" : "vai"); };
+    const passoCalendario = dir => {
+      const ini = mes + "-01", vazio = (dowDe(ini) + 6) % 7, ult = +somaDias(proxMes(mes) + "-01", -1).slice(8), i = meses.indexOf(mes);
+      let cels = "";
+      for (let k = 0; k < vazio; k++) cels += `<span></span>`;
+      for (let d = 1; d <= ult; d++) {
+        const ymd = `${mes}-${String(d).padStart(2, "0")}`, n = (grupos[ymd] || []).length;
+        cels += `<button class="cal-dia ${n ? "tem" : ""} ${ymd === dia ? "sel" : ""} ${ymd === hoje ? "hoje" : ""}" ${n ? `data-dia="${ymd}"` : "disabled"}>${d}${n ? `<i>${n}</i>` : ""}</button>`;
+      }
+      mostrar(`${cab(false, titulo)}${sub}
+        <div class="cal-cab"><button class="btn mini claro" data-nav="-1" ${i <= 0 ? "disabled" : ""}>‹</button><b>${nomeMes(mes)} ${mes.slice(0, 4)}</b><button class="btn mini claro" data-nav="1" ${i >= meses.length - 1 ? "disabled" : ""}>›</button></div>
+        <div class="cal-grade">${["S", "T", "Q", "Q", "S", "S", "D"].map(x => `<span class="cal-sem">${x}</span>`).join("")}${cels}</div>
+        <p class="muted" style="margin:14px 0 0;text-align:center">${livres.length ? `Toque num dia em rosa para ver os horários.${A.dados && A.dados.janela_dias ? ` Dá para escolher até ${A.dados.janela_dias} dias à frente.` : ""}` : "No momento a teacher não tem horários livres. Fale com ela pelo WhatsApp. 💬"}</p>
+        <div class="rodape"><button class="btn contorno" data-fechar>Fechar</button></div>`, dir);
+      tela.querySelector("[data-fechar]").onclick = fecharModal;
+      tela.querySelectorAll("[data-nav]").forEach(b => b.onclick = () => { mes = meses[i + +b.dataset.nav]; passoCalendario(+b.dataset.nav); });
+      tela.querySelectorAll("[data-dia]").forEach(b => b.onclick = () => { dia = b.dataset.dia; passoHoras(1); });
+    };
+    const passoHoras = dir => {
+      mostrar(`${cab(true, `${esc(DIAS[dowDe(dia)])}, ${ddmm(dia)}`)}
+        <p class="muted" style="margin:0 0 12px">Escolha um horário:</p>
+        <div class="horas grandes">${grupos[dia].map(l => `<button class="hora-btn" data-l="${l.id}">${sp(l.inicio).hm}<small>${l.duracao_min} min</small></button>`).join("")}</div>`, dir);
+      tela.querySelector("[data-voltar]").onclick = () => passoCalendario(-1);
+      tela.querySelectorAll("[data-l]").forEach(b => b.onclick = () => passoConfirmar(livres.find(x => x.id === b.dataset.l)));
+    };
+    const passoConfirmar = l => {
+      const c = confirmar.html(l);
+      mostrar(`${cab(true, c.titulo)}${c.corpo}<div class="rodape"><button class="btn rosa" data-ok style="width:100%">${c.botao}</button></div>`, 1);
+      tela.querySelector("[data-voltar]").onclick = () => passoHoras(-1);
+      tela.querySelector("[data-ok]").onclick = async ev => {
+        ev.target.disabled = true; ev.target.textContent = "Salvando…";
+        try { const msg = await confirmar.salvar(l); fecharModal(); toast(msg); }
+        catch (e) { fecharModal(); toast(e.message, true); }
+        carregarAluno();
+      };
+    };
+    passoCalendario(1);
+  });
+}
+function abrirMarcar(){
+  escolherHorario({titulo: "📅 Marcar aula", livres: A.dados.livres.filter(l => Date.parse(l.inicio) > agora()),
+    confirmar: {
+      html: l => ({titulo: "Confirmar", botao: "Marcar aula",
+        corpo: `<div class="troca" style="grid-template-columns:1fr"><div class="novo"><small>Nova aula</small><b>${esc(quando(l.inicio))}</b></div></div>
+          <div class="caixa-aviso" style="background:var(--azul-claro);color:var(--azul)">Depois de marcada, valem as regras de sempre: dá para reagendar com mais de 24h de antecedência, e cancelamento em cima da hora conta como aula dada.</div>`}),
+      salvar: async l => { await API("aluno_marcar", {p_token: A.token, p_livre: l.id}); return "Aula marcada! 🌸"; }
+    }});
+}
 function tagPrazo(a){
   if (!a.repor_ate) return "";
   const dias = Math.round((Date.parse(a.repor_ate + "T12:00:00Z") - Date.parse(hojeSP() + "T12:00:00Z")) / H24);
@@ -494,6 +587,7 @@ function desenharAluno(){
   $("#app").querySelectorAll("[data-mes]").forEach(b => b.onclick = () => { A.mes = b.dataset.mes; desenharAluno(); });
   $("#app").querySelectorAll("[data-reag]").forEach(b => b.onclick = () => abrirReagendar(b.dataset.reag));
   $("#app").querySelectorAll("[data-repor]").forEach(b => b.onclick = () => abrirReagendar(b.dataset.repor, true));
+  $("#app").querySelectorAll("[data-marcar]").forEach(b => b.onclick = abrirMarcar);
   $("#app").querySelectorAll("[data-paguei]").forEach(b => b.onclick = informarPagamento);
   $("#app").querySelectorAll("[data-canc]").forEach(b => b.onclick = () => abrirCancelar(b.dataset.canc));
 }
@@ -508,9 +602,10 @@ function abaAulasAluno(d){
     <p class="sub">Escolha um novo horário para cada uma. Repor não gasta seus reagendamentos.${d.prazo_repor_dias ? ` Você tem até <b>${d.prazo_repor_dias} dias</b> para remarcar; depois disso a aula conta como dada.` : ""}</p>
     <ul class="lista">${d.a_repor.map(a => `<li><span><span class="quando">${a.motivo_repor === "bonus" ? "🎁 Aula bônus" : a.motivo_repor === "manual" ? "🎟️ Aula para repor" : `Aula de ${esc(quandoCurto(a.inicio))}`}</span><br>${a.motivo_repor === "bonus" ? `<span class="tag rosa">presente da teacher</span>` : a.motivo_repor === "manual" ? "" : a.motivo_repor === "credito" ? `<span class="tag verde">crédito da teacher</span>` : `<span class="tag amarelo">teacher ausente</span>`}${a.nota_aluno ? ` <span class="tag">${esc(a.nota_aluno)}</span>` : ""} ${tagPrazo(a)}</span><span class="fim"><button class="btn mini rosa" data-repor="${a.id}">Escolher horário</button></span></li>`).join("")}</ul></div>` : "";
   const pgA = d.pagamento || {};
+  const marcar = d.agenda_livre ? cardMarcar(d, mesAtual) : "";
   const pag = pgA.aberto && !pgA.pago && !pgA.informado ? `<button class="faixa-pag" data-aba="pagamento"><span class="exclama">!</span><span><b>Período de pagamento aberto</b><br>Toque aqui para ver o valor e enviar o comprovante</span><span>›</span></button>` : "";
-  if (!d.aulas.length) return pag + cab + repor + `<div class="card vazio"><b>Nenhuma aula este mês</b>Quando a teacher Jessy marcar suas aulas, elas aparecem aqui.</div>`;
-  return pag + cab + repor + `<p class="sub" style="margin-top:12px">Toque em <b>Reagendar</b> se não puder ir. Faltando menos de 24h, só dá para cancelar. Os meses anteriores ficam na aba <b>Histórico</b>.</p>` +
+  if (!d.aulas.length) return pag + cab + marcar + repor + `<div class="card vazio"><b>Nenhuma aula este mês</b>Quando a teacher Jessy marcar suas aulas, elas aparecem aqui.</div>`;
+  return pag + cab + marcar + repor + `<p class="sub" style="margin-top:12px">Toque em <b>Reagendar</b> se não puder ir. Faltando menos de 24h, só dá para cancelar. Os meses anteriores ficam na aba <b>Histórico</b>.</p>` +
     d.aulas.map(a => {
       const p = sp(a.inicio);
       const outroMes = (p.ymd.slice(0, 7) !== mesAtual ? `<span class="tag rosa">já é de ${nomeMes(p.ymd.slice(0, 7)).toLowerCase()}</span>` : "") + tagOrigem(a);
@@ -571,6 +666,7 @@ function textoAcao(h, quem){
       return `${quem === "prof" ? "Repôs" : sujeito + "repôs"} a aula de <b>${esc(de)}</b> em <b>${esc(para)}</b>`;
     case "repor_add": return `${quem === "prof" ? "Você incluiu" : "A teacher incluiu"} ${esc(h.detalhe || "aulas para repor")} 🎟️`;
     case "removida": return `${quem === "prof" ? "Você removeu" : "A teacher removeu"} ${h.detalhe && h.detalhe.includes("repor") ? "a aula para repor" : "a aula"} de <b>${esc(de)}</b>`;
+    case "marcou": return `${quem === "prof" ? "Marcou" : sujeito + "marcou"} uma aula para <b>${esc(para)}</b>`;
     case "expirou": return `O prazo para repor a aula de <b>${esc(de)}</b> acabou (conta como dada)`;
     case "pagou": return `${quem === "prof" ? "Informou" : sujeito + "informou"} o pagamento de ${esc(nomeMes(sp(h.de).ymd.slice(0, 7)).toLowerCase())} 💰`;
     case "bonus": return `${quem === "prof" ? "Você deu" : "A teacher deu"} ${esc(h.detalhe || "aula bônus")} 🎁`;
@@ -598,6 +694,7 @@ function abaRegras(){
     <div class="regra"><div class="ico" style="background:var(--verde-claro)">↻</div><div><h3>Mais de 24h antes: reagendar</h3><p>Você pode trocar a aula por qualquer horário livre da teacher, até no mesmo dia.</p></div></div>
     <div class="regra"><div class="ico" style="background:var(--rosa-claro)">2×</div><div><h3>Cada aula pode ser reagendada até 2 vezes</h3><p>Depois disso o direito de reagendar acaba, e se você faltar, a aula conta como dada.</p></div></div>
     <div class="regra"><div class="ico" style="background:var(--vermelho-claro)">⏰</div><div><h3>Menos de 24h antes: só cancelar</h3><p>A aula pode ser cancelada, mas conta como aula dada e é cobrada normalmente.</p></div></div>
+    ${A.dados && A.dados.janela_dias ? `<div class="regra"><div class="ico" style="background:var(--azul-claro)">📆</div><div><h3>Até ${A.dados.janela_dias} dias à frente</h3><p>Ao reagendar, repor ou marcar, você pode escolher horários livres da teacher em até ${A.dados.janela_dias} dias a partir de hoje.</p></div></div>` : ""}
     ${A.dados && A.dados.prazo_repor_dias ? `<div class="regra"><div class="ico" style="background:var(--vermelho-claro)">⏳</div><div><h3>Prazo para repor: ${A.dados.prazo_repor_dias} dias</h3><p>Aulas em “Aulas para repor” precisam ser remarcadas em até ${A.dados.prazo_repor_dias} dias. Depois disso, a aula conta como dada.</p></div></div>` : ""}
     <div class="regra"><div class="ico" style="background:var(--verde-claro)">🩺</div><div><h3>Imprevistos</h3><p>Cancelou em cima da hora por saúde (com comprovante/atestado) ou por um imprevisto genuíno, como falta de energia ou internet? Mande uma mensagem para a teacher pelo WhatsApp: ela pode transformar a aula em crédito para você repor.</p></div></div>
     <div class="regra"><div class="ico" style="background:var(--amarelo-claro)">🏖️</div><div><h3>Quando a teacher não puder dar aula</h3><p>A aula aparece em “Aulas para repor”. Você escolhe o novo horário, e isso não gasta seus reagendamentos.</p></div></div>
@@ -608,37 +705,24 @@ function abaRegras(){
 function abrirReagendar(id, repor){
   const aula = (repor ? A.dados.a_repor : A.dados.aulas).find(a => a.id === id); if (!aula) return;
   const livres = A.dados.livres.filter(l => Date.parse(l.inicio) > agora() && l.inicio !== aula.inicio);
-  let escolhido = null;
-  const grupos = porDia(livres);
-  const lista = Object.keys(grupos).sort().map(ymd =>
-    `<div class="dia-livre">${esc(nomeDia(ymd))} · ${ddmm(ymd)}</div><div class="horas">${grupos[ymd].map(l => `<button class="hora-btn" data-l="${l.id}">${sp(l.inicio).hm}</button>`).join("")}</div>`).join("");
-  abrirModal(`<h2>${repor ? (aula.motivo_repor === "bonus" ? "Marcar aula bônus 🎁" : "Repor aula") : "Reagendar aula"}</h2>
-    ${semData(aula) ? (aula.nota_aluno ? `<p class="muted" style="margin:0">${esc(aula.nota_aluno)}</p>` : "") : `<p class="muted" style="margin:0">${repor ? "Aula a repor" : "Aula atual"}: <b>${esc(quando(aula.inicio))}</b></p>`}
-    <div id="passo1">${livres.length ? `<p style="margin:12px 0 0">Escolha um horário livre:</p>${lista}` :
-      `<div class="caixa-aviso">No momento a teacher não tem horários livres. Fale com ela pelo WhatsApp. 💬</div>`}
-      <div class="rodape"><button class="btn contorno" data-fechar>Voltar</button></div></div>
-    <div id="passo2" class="oculto"></div>`, m => {
-    m.querySelector("[data-fechar]").onclick = fecharModal;
-    m.querySelectorAll("[data-l]").forEach(b => b.onclick = () => {
-      escolhido = livres.find(l => l.id === b.dataset.l);
-      const resto = 2 - aula.reagendamentos - 1;
-      $("#passo1", m).classList.add("oculto");
-      const p2 = $("#passo2", m); p2.classList.remove("oculto");
-      p2.innerHTML = `<div class="troca"><div><small>De</small><b>${aula.motivo_repor === "bonus" ? "Aula bônus" : aula.motivo_repor === "manual" ? "Aula para repor" : esc(quandoCurto(aula.inicio))}</b></div><span>→</span><div class="novo"><small>Para</small><b>${esc(quandoCurto(escolhido.inicio))}</b></div></div>
-        ${repor ? `<div class="caixa-aviso" style="background:var(--verde-claro);color:#2f6b55">Reposição: <b>não usa</b> seus reagendamentos. 🌸</div>`
-          : `<div class="caixa-aviso">Isso usa <b>1 dos seus 2 reagendamentos</b> desta aula. ${resto === 0 ? "Depois deste, <b>não será possível reagendar de novo</b>." : "Ainda vai sobrar 1."}</div>`}
-        <div class="rodape"><button class="btn contorno" data-voltar>Escolher outro</button><button class="btn rosa" data-ok>${repor ? "Confirmar reposição" : "Confirmar reagendamento"}</button></div>`;
-      p2.querySelector("[data-voltar]").onclick = () => { p2.classList.add("oculto"); $("#passo1", m).classList.remove("oculto"); };
-      p2.querySelector("[data-ok]").onclick = async ev => {
-        ev.target.disabled = true; ev.target.textContent = "Salvando…";
-        try { await API(repor ? "aluno_repor" : "aluno_reagendar", {p_token: A.token, p_aula: aula.id, p_livre: escolhido.id}); fecharModal();
-          toast(sp(escolhido.inicio).ymd.slice(0, 7) !== hojeSP().slice(0, 7) && Date.parse(escolhido.inicio) - agora() > 3 * H24
-            ? `Aula marcada para ${quandoCurto(escolhido.inicio)}! Ela aparece aqui quando ${nomeMes(sp(escolhido.inicio).ymd.slice(0, 7)).toLowerCase()} começar. 🌸` : (repor ? "Aula reposta! 🌸" : "Aula reagendada! 🌸")); }
-        catch (e) { fecharModal(); toast(e.message, true); }
-        carregarAluno();
-      };
-    });
-  });
+  const deTxt = aula.motivo_repor === "bonus" ? "Aula bônus" : aula.motivo_repor === "manual" ? "Aula para repor" : quandoCurto(aula.inicio);
+  const sub = semData(aula) ? (aula.nota_aluno ? `<p class="muted" style="margin:0 0 4px">${esc(aula.nota_aluno)}</p>` : "")
+    : `<p class="muted" style="margin:0 0 4px">${repor ? "Aula a repor" : "Aula atual"}: <b>${esc(quando(aula.inicio))}</b></p>`;
+  escolherHorario({titulo: repor ? (aula.motivo_repor === "bonus" ? "Marcar aula bônus 🎁" : "Repor aula") : "Reagendar aula", sub, livres,
+    confirmar: {
+      html: l => {
+        const resto = 2 - aula.reagendamentos - 1;
+        return {titulo: "Confirmar", botao: repor ? "Confirmar reposição" : "Confirmar reagendamento",
+          corpo: `<div class="troca"><div><small>De</small><b>${esc(deTxt)}</b></div><span>→</span><div class="novo"><small>Para</small><b>${esc(quandoCurto(l.inicio))}</b></div></div>
+            ${repor ? `<div class="caixa-aviso" style="background:var(--verde-claro);color:#2f6b55">Reposição: <b>não usa</b> seus reagendamentos. 🌸</div>`
+              : `<div class="caixa-aviso">Isso usa <b>1 dos seus 2 reagendamentos</b> desta aula. ${resto === 0 ? "Depois deste, <b>não será possível reagendar de novo</b>." : "Ainda vai sobrar 1."}</div>`}`};
+      },
+      salvar: async l => {
+        await API(repor ? "aluno_repor" : "aluno_reagendar", {p_token: A.token, p_aula: aula.id, p_livre: l.id});
+        return sp(l.inicio).ymd.slice(0, 7) !== hojeSP().slice(0, 7) && Date.parse(l.inicio) - agora() > 3 * H24
+          ? `Aula marcada para ${quandoCurto(l.inicio)}! Ela aparece aqui quando ${nomeMes(sp(l.inicio).ymd.slice(0, 7)).toLowerCase()} começar. 🌸` : (repor ? "Aula reposta! 🌸" : "Aula reagendada! 🌸");
+      }
+    }});
 }
 async function abrirCancelar(id){
   const aula = A.dados.aulas.find(a => a.id === id); if (!aula) return;
@@ -740,7 +824,8 @@ function ligarProf(){
     if (ok) rodar("prof_livre_fixo_del", {p_id: b.dataset.delLfixo}, "Horário fixo removido.");
   });
   const flf = $("#form-livre-fixo"); if (flf) flf.onsubmit = e => { e.preventDefault(); const f = new FormData(flf);
-    rodar("prof_livre_fixo_add", {p_dia: +f.get("dia"), p_hora: f.get("hora"), p_dur: +f.get("dur")}, "Horário livre fixo criado! 🌸"); };
+    rodar("prof_livre_fixo_add", {p_dia: +f.get("dia"), p_hora: f.get("hora"), p_dur: +f.get("dur"), p_aluno: f.get("para") || null}, "Horário livre fixo criado! 🌸"); };
+  const fjn = $("#form-janela"); if (fjn) fjn.onsubmit = e => { e.preventDefault(); rodar("prof_janela", {p_dias: +new FormData(fjn).get("dias") || 30}, "Salvo! Os alunos já podem marcar dentro desse período."); };
   const fpz = $("#form-prazo"); if (fpz) fpz.onsubmit = e => { e.preventDefault(); rodar("prof_prazo_repor", {p_dias: +new FormData(fpz).get("dias") || 0}, "Prazo salvo."); };
   const fz = $("#form-zap"); if (fz) fz.onsubmit = e => { e.preventDefault(); rodar("prof_whatsapp", {p_numero: new FormData(fz).get("numero")}, "WhatsApp salvo."); };
   app.querySelectorAll("[data-del-ferias]").forEach(b => b.onclick = () => delFerias(b.dataset.delFerias));
@@ -770,7 +855,7 @@ function itemAula(a){
   return `<button class="item aula-p ${cls}" data-aula="${a.id}"><span class="h">${sp(a.inicio).hm}</span> <span class="mini">${a.duracao_min}min · ${extra}</span><span class="n">${esc(nomeAluno(a.aluno_id))}</span>${horaAluno(a) ? `<span class="mini">🌍 ${esc(horaAluno(a))}</span>` : ""}</button>`;
 }
 function itemLivre(l){
-  return `<button class="item livre-p" data-livre="${l.id}" title="Clique para remover"><span class="h">${sp(l.inicio).hm}</span> <span class="mini">livre · ${l.duracao_min}min</span></button>`;
+  return `<button class="item livre-p" data-livre="${l.id}" title="Clique para remover"><span class="h">${sp(l.inicio).hm}</span> <span class="mini">livre · ${l.duracao_min}min</span>${l.so_aluno ? `<span class="n" style="font-size:11px">só ${esc(nomeAluno(l.so_aluno))}</span>` : ""}</button>`;
 }
 
 function abaHoje(){
@@ -780,7 +865,7 @@ function abaHoje(){
       <li><span class="hora-grande">${sp(x.inicio).hm}</span><span style="flex:1;min-width:0"><b>${esc(nomeAluno(x.aluno_id))}</b>${horaAluno(x) ? ` <span class="muted">· 🌍 ${esc(horaAluno(x))}</span>` : ""}<br>
         <span class="tags">${rotuloStatus(x, "prof")}${x.reposicao ? `<span class="tag verde">reposição</span>` : ""}${tagOrigem(x)}${x.reagendamentos ? `<span class="tag amarelo">reagendada ${x.reagendamentos}×</span>` : ""}${x.observacao ? `<span class="tag">📝 ${esc(x.observacao)}</span>` : ""}</span></span>
         <span class="fim"><button class="btn mini claro" data-aula="${x.id}">Editar</button></span></li>` : `
-      <li><span class="hora-grande" style="color:var(--rosa-escuro)">${sp(x.inicio).hm}</span><span class="muted" style="flex:1">Horário livre (${x.duracao_min} min)</span>
+      <li><span class="hora-grande" style="color:var(--rosa-escuro)">${sp(x.inicio).hm}</span><span class="muted" style="flex:1">Horário livre (${x.duracao_min} min)${x.so_aluno ? ` · só ${esc(nomeAluno(x.so_aluno))}` : ""}</span>
         <span class="fim"><button class="btn-x" data-livre="${x.id}" title="Remover">×</button></span></li>`).join("")}</ul>`
     : `<div class="vazio"><b>Dia livre!</b>Nenhuma aula hoje.</div>`;
   const rec = d.recentes.length ? `<ul class="lista">${d.recentes.map(r => `<li><span style="flex:1"><b>${esc(r.nome)}</b> ${textoAcao(r, "prof").replace(/^./, c => c.toLowerCase())}<br><span class="muted">${esc(quandoCurto(r.em))}</span></span>${r.acao === "cancelou" && r.status_aula === "cancelada_cobrada" ? `<span class="fim"><button class="btn mini claro" data-credito="${r.aula_id}" title="Transformar em crédito para o aluno repor">🎟️ Crédito</button></span>` : r.acao === "cancelou" && r.status_aula === "a_repor" ? `<span class="fim"><span class="tag verde">virou crédito</span></span>` : ""}</li>`).join("")}</ul>`
@@ -1009,18 +1094,24 @@ function abaSemana(){
     <div class="semana">${cols}</div>`;
 }
 
+function campoParaQuem(){
+  const al = P.dados.alunos.filter(a => a.ativo);
+  return `<label class="campo">Para quem<select name="para"><option value="">Todos os alunos</option>${al.map(a => `<option value="${a.id}">Só ${esc(a.nome)}</option>`).join("")}</select></label>`;
+}
+const soQuem = x => x.so_aluno ? ` <span class="tag rosa" style="margin:0">só ${esc(nomeAluno(x.so_aluno))}</span>` : "";
 function abaLivres(){
   const h = hojeSP(), g = porDia(P.dados.livres);
   const lista = Object.keys(g).sort().map(ymd => `<div class="dia-livre">${esc(nomeDia(ymd))} · ${ddmm(ymd)}</div>
-    <div class="horas">${g[ymd].map(l => `<span class="fixa" style="background:var(--rosa-claro)">${sp(l.inicio).hm} · ${l.duracao_min}min <button class="btn-x" data-livre="${l.id}" title="Remover">×</button></span>`).join("")}</div>`).join("");
+    <div class="horas">${g[ymd].map(l => `<span class="fixa" style="background:var(--rosa-claro)">${sp(l.inicio).hm} · ${l.duracao_min}min${soQuem(l)} <button class="btn-x" data-livre="${l.id}" title="Remover">×</button></span>`).join("")}</div>`).join("");
   const lf = P.dados.livres_fixos || [];
   return `<div class="card"><h2 class="titulo-secao">🔁 Horários livres fixos (toda semana)</h2>
     <p class="sub">Cadastre uma vez e eles se repetem sozinhos, sempre até o fim do mês seguinte. Em dias de ausência eles não aparecem. Para fechar um dia específico, é só apagar aquele dia na lista lá embaixo.</p>
-    <div class="fixas">${lf.length ? lf.map(x => `<span class="fixa" style="background:var(--rosa-claro)">${DIAS[x.dia_semana]} ${x.hora} · ${x.duracao_min}min <button class="btn-x" data-del-lfixo="${x.id}" title="Remover">×</button></span>`).join("") : `<span class="muted">Nenhum ainda.</span>`}</div>
+    <div class="fixas">${lf.length ? lf.map(x => `<span class="fixa" style="background:var(--rosa-claro)">${DIAS[x.dia_semana]} ${x.hora} · ${x.duracao_min}min${soQuem(x)} <button class="btn-x" data-del-lfixo="${x.id}" title="Remover">×</button></span>`).join("") : `<span class="muted">Nenhum ainda.</span>`}</div>
     <form id="form-livre-fixo" class="linha-form" style="margin-top:10px">
       <label class="campo">Dia da semana<select name="dia">${[1,2,3,4,5,6,0].map(n => `<option value="${n}">${DIAS[n]}</option>`).join("")}</select></label>
       <label class="campo">Hora<input type="time" name="hora" value="09:00" required></label>
       <label class="campo">Duração<input type="number" name="dur" min="5" max="300" step="5" value="50" list="duracoes" required></label>
+      ${campoParaQuem()}
       <button class="btn rosa">+ Horário fixo</button></form></div>
     <div class="card"><h2 class="titulo-secao">Horário livre avulso</h2><p class="sub">Para abrir um horário extra só num dia específico.</p>
     <form id="form-livre" class="linha-form">
@@ -1028,6 +1119,7 @@ function abaLivres(){
       <label class="campo">Hora<input type="time" name="hora" value="09:00" required></label>
       <label class="campo">Duração<input type="number" name="dur" min="5" max="300" step="5" value="50" list="duracoes" required></label>
       <label class="campo">Repetir<select name="sem"><option value="1">só esse dia</option>${[2,3,4,6,8,12].map(n => `<option value="${n}">${n} semanas seguidas</option>`).join("")}</select></label>
+      ${campoParaQuem()}
       <button class="btn rosa">+ Abrir horário</button></form></div>
     <div class="card"><h2 class="titulo-secao">Próximos horários livres</h2><p class="sub">Toque no × para fechar um dia específico.</p>${lista || `<div class="vazio"><b>Nenhum horário livre</b>Abra alguns acima para os alunos poderem reagendar.</div>`}</div>`;
 }
@@ -1038,6 +1130,7 @@ function abaAlunos(){
     <div class="aluno-cab"><div class="avatar">${esc(iniciais(a.nome))}</div><h3>${esc(a.nome)}</h3>
       ${a.ativo ? "" : `<span class="tag">pausado</span>`}<button class="btn mini claro" data-editar-aluno="${a.id}">Editar</button></div>
     <div class="muted" style="margin-top:6px">💰 ${a.valor_mensal != null ? `${brl(a.valor_mensal)} por mês` : "valor mensal não definido"}${a.aulas_por_mes ? ` · ${a.aulas_por_mes} aulas/mês` : ""}</div>
+    ${a.agenda_livre ? `<div style="margin-top:6px"><span class="tag rosa">🗓️ Agenda livre · marca as próprias aulas</span></div>` : ""}
     ${a.fuso && a.fuso !== "America/Sao_Paulo" ? `<div class="muted" style="margin-top:4px">🌍 Vê os horários de ${esc(nomeFuso(a.fuso))}</div>` : ""}
     ${a.observacao ? `<div class="muted" style="margin-top:4px">📝 ${esc(a.observacao)}</div>` : ""}
     <div class="link-box"><input readonly value="${esc(linkAluno(a.token))}" aria-label="Link do aluno"><button class="btn mini" data-copiar="${esc(a.token)}">Copiar</button><button class="btn mini rosa" data-zap="${a.id}" title="Enviar pelo WhatsApp">WhatsApp</button></div>
@@ -1074,6 +1167,8 @@ function abaAjustes(){
   return `<div class="card"><h2 class="titulo-secao">Ajustes</h2>
     <label class="interruptor"><input type="checkbox" id="cfg-liberar" ${P.dados.config.liberar_ao_sair ? "checked" : ""}>
       <span><b>Liberar o horário que o aluno deixou</b><br><span class="muted">Quando alguém reagenda ou cancela, o horário antigo vira “livre” para os outros alunos. Desligue se preferir abrir horários só manualmente.</span></span></label></div>
+    <div class="card"><h2 class="titulo-secao">Até quando o aluno pode marcar</h2><p class="sub">Quantos dias à frente o aluno consegue escolher um horário ao reagendar, repor ou marcar aula. Os seus horários livres fixos ficam abertos por todo esse período.</p>
+      <form id="form-janela" class="linha-form"><label class="campo" style="max-width:200px">Dias à frente<input type="number" name="dias" min="1" max="365" value="${P.dados.config.janela_dias ?? 30}"></label><button class="btn">Salvar</button></form></div>
     <div class="card"><h2 class="titulo-secao">Prazo para repor</h2><p class="sub">Quantos dias o aluno tem para remarcar uma aula que está “para repor”. Depois disso, ela conta como dada. Use 0 para não ter prazo. Vale para as próximas aulas que entrarem para repor (para mudar o prazo de uma aula específica, abra a aula).</p>
       <form id="form-prazo" class="linha-form"><label class="campo" style="max-width:200px">Dias<input type="number" name="dias" min="0" max="365" value="${P.dados.config.prazo_repor_dias ?? 30}"></label><button class="btn">Salvar</button></form></div>
     <div class="card"><h2 class="titulo-secao">Seu WhatsApp</h2><p class="sub">Aparece como botão para o aluno falar com você quando cancela em cima da hora.</p>
@@ -1140,7 +1235,8 @@ function novoLivreModal(ymd){
     <form id="f-livre"><div class="campos"><input type="hidden" name="data" value="${ymd}">
       <label class="campo">Hora<input type="time" name="hora" value="09:00" required></label>
       <label class="campo">Duração<input type="number" name="dur" min="5" max="300" step="5" value="50" list="duracoes" required></label>
-      <label class="campo">Repetir<select name="sem"><option value="1">só esse dia</option>${[2,3,4,6,8].map(n => `<option value="${n}">${n} semanas</option>`).join("")}</select></label></div>
+      <label class="campo">Repetir<select name="sem"><option value="1">só esse dia</option>${[2,3,4,6,8].map(n => `<option value="${n}">${n} semanas</option>`).join("")}</select></label>
+      ${campoParaQuem()}</div>
     <div class="rodape"><button type="button" class="btn contorno" data-fechar>Voltar</button><button class="btn rosa">Abrir horário</button></div></form>`, m => {
     m.querySelector("[data-fechar]").onclick = fecharModal;
     m.querySelector("#f-livre").onsubmit = e => { e.preventDefault(); fecharModal(); salvarLivres(e); };
@@ -1148,7 +1244,7 @@ function novoLivreModal(ymd){
 }
 async function salvarLivres(e){
   e.preventDefault(); const f = new FormData(e.target);
-  const r = await rodar("prof_livre_add", {p_data: f.get("data"), p_hora: f.get("hora"), p_dur: +f.get("dur"), p_semanas: +f.get("sem")});
+  const r = await rodar("prof_livre_add", {p_data: f.get("data"), p_hora: f.get("hora"), p_dur: +f.get("dur"), p_semanas: +f.get("sem"), p_aluno: f.get("para") || null});
   if (r) toast(r.criados ? (r.criados === 1 ? "Horário aberto! 🌸" : `${r.criados} horários abertos! 🌸`) : "Nenhum horário novo (já existia, já passou ou tem aula nele).", !r.criados);
 }
 async function novoAluno(e){
@@ -1164,6 +1260,7 @@ function editarAluno(id){
       <label class="campo">Aulas por mês<input name="aulas" type="number" min="1" max="40" value="${a.aulas_por_mes ?? ""}" placeholder="Ex.: 8"></label>
       <label class="campo" style="grid-column:1/-1">Fuso horário do aluno (como ele vê os horários)<select name="fuso">${FUSOS.map(f => `<option value="${f[0]}" ${(a.fuso || "America/Sao_Paulo") === f[0] ? "selected" : ""}>${f[1]}</option>`).join("")}</select></label>
       <label class="campo" style="grid-column:1/-1">Observação (só você vê)<input name="obs" value="${esc(a.observacao || "")}" maxlength="200"></label></div>
+    <label class="interruptor" style="margin-top:14px"><input type="checkbox" name="livre" ${a.agenda_livre ? "checked" : ""}><span><b>🗓️ Agenda livre</b><br><span class="muted">Sem aula fixa: o aluno marca as próprias aulas nos seus horários livres, até o limite de “aulas por mês”.</span></span></label>
     <label class="interruptor" style="margin-top:14px"><input type="checkbox" name="ativo" ${a.ativo ? "checked" : ""}><span><b>Aluno ativo</b><br><span class="muted">Pausado: o link para de funcionar e não são criadas novas aulas fixas.</span></span></label>
     <div class="caixa-aviso" style="margin-top:14px">🔑 <b>Gerar novo link</b> invalida o link antigo (use se o link foi parar com outra pessoa).
       <div style="margin-top:8px"><button type="button" class="btn mini contorno" data-novo-link>Gerar novo link</button></div></div>
@@ -1183,6 +1280,7 @@ function editarAluno(id){
       e.preventDefault(); const f = new FormData(e.target), valor = numOuNulo(f.get("valor"));
       if (f.get("valor") && valor == null) { toast("Confira o valor (ex.: 320,00).", true); return; }
       fecharModal();
+      if ((f.get("livre") === "on") !== !!a.agenda_livre) await API("prof_aluno_livre", {p_chave: P.chave, p_id: a.id, p_livre: f.get("livre") === "on"}).catch(err => toast(err.message, true));
       if (f.get("fuso") && f.get("fuso") !== (a.fuso || "America/Sao_Paulo")) await API("prof_aluno_fuso", {p_chave: P.chave, p_id: a.id, p_fuso: f.get("fuso")}).catch(err => toast(err.message, true));
       rodar("prof_aluno_salvar", {p_id: a.id, p_nome: f.get("nome"), p_obs: f.get("obs") || null, p_ativo: f.get("ativo") === "on", p_valor: valor, p_aulas: +f.get("aulas") || null}, "Aluno salvo.");
     };
@@ -1222,7 +1320,7 @@ function apiDemo(){
   const emFerias = ymd => db.ferias.some(f => ymd >= f.de && ymd <= f.ate);
   db.lfixos = []; db.lfeitos = new Set(); db.config.whatsapp = "11999998888";
   const novoAluno = (nome, valor = null, aulas = null) => { const a = {id: uid(), nome, token: uid(), ativo: true, observacao: null, valor_mensal: valor, aulas_por_mes: aulas, fuso: "America/Sao_Paulo"}; db.alunos.push(a); return a; };
-  db.config.prazo_repor_dias = 30;
+  db.config.prazo_repor_dias = 30; db.config.janela_dias = 30;
   const gerar = () => {
     const hj = hojeSP();
     for (const a of db.aulas) {
@@ -1245,7 +1343,7 @@ function apiDemo(){
     for (const lf of db.lfixos) for (let i = 0; i <= 62; i++) {
       const ymd = somaDias(hojeSP(), i); if (ymd >= limite2) break; if (dowDe(ymd) !== lf.dia_semana || emFerias(ymd)) continue;
       const ini = ts(ymd, lf.hora); if (Date.parse(ini) <= agora() || db.lfeitos.has(lf.id + ymd)) continue;
-      db.lfeitos.add(lf.id + ymd); if (!ocupado(ini) && !db.livres.some(l => l.inicio === ini)) db.livres.push({id: uid(), inicio: ini, duracao_min: lf.duracao_min, fixo_id: lf.id});
+      db.lfeitos.add(lf.id + ymd); if (!ocupado(ini) && !db.livres.some(l => l.inicio === ini)) db.livres.push({id: uid(), inicio: ini, duracao_min: lf.duracao_min, fixo_id: lf.id, so_aluno: lf.so_aluno || null});
     }
   };
   const refazer = alunoId => {
@@ -1266,12 +1364,14 @@ function apiDemo(){
   const nomes = [["Thiago", 1, "19:00"], ["Lari", 3, "18:00"], ["Aline", 2, "08:00"], ["Poliana", 4, "20:00"]];
   for (const [n, dia, hora] of nomes) { const a = novoAluno(n, [320, 280, 450, 300][nomes.findIndex(x => x[0] === n)], [4, 8, 6, 4][nomes.findIndex(x => x[0] === n)]); db.fixas.push({id: uid(), aluno_id: a.id, dia_semana: dia, hora, duracao_min: 60, desde: somaDias(hoje, -60)}); }
   const lari = db.alunos[1], th = db.alunos[0]; db.alunos[2].fuso = "Europe/Lisbon";
+  Object.assign(novoAluno("Carol", 300, 4), {agenda_livre: true});
+  for (const [dia, hora] of [[1, "10:00"], [3, "15:00"], [5, "17:00"]]) db.lfixos.push({id: uid(), dia_semana: dia, hora, duracao_min: 50, so_aluno: null});
   const quase = sp(agora() + 20 * 3600000);   // uma aula da Lari daqui a ~20h (para ver o "cancelar")
   db.fixas.push({id: uid(), aluno_id: lari.id, dia_semana: dowDe(quase.ymd), hora: quase.hm.slice(0, 2) + ":00", duracao_min: 60, desde: hoje});
   gerar();
   for (const [dd, hh] of [[1, "10:00"], [2, "15:00"], [2, "16:00"], [4, "09:00"], [5, "17:00"], [8, "10:00"], [9, "15:00"]]) addLivre(ts(somaDias(hoje, dd), hh), 60);
   for (let w = 1; w <= 6; w++) for (const a of db.alunos) {           // histórico de exemplo
-    const f = db.fixas.find(x => x.aluno_id === a.id); let ymd = somaDias(hoje, -7 * w); while (dowDe(ymd) !== f.dia_semana) ymd = somaDias(ymd, 1);
+    const f = db.fixas.find(x => x.aluno_id === a.id); if (!f) continue; let ymd = somaDias(hoje, -7 * w); while (dowDe(ymd) !== f.dia_semana) ymd = somaDias(ymd, 1);
     db.aulas.push({id: uid(), aluno_id: a.id, inicio: ts(ymd, f.hora), duracao_min: 60, status: (w === 3 && a === th) ? "cancelada_cobrada" : "agendada", reagendamentos: 0, fixa_id: f.id, data_original: ymd, observacao: null});
   }
   const a1 = db.aulas.find(a => a.aluno_id === th.id && Date.parse(a.inicio) > agora() + 3 * H24);
@@ -1282,13 +1382,13 @@ function apiDemo(){
       gerar(); const al = alunoTok(p_token); const t = agora();
       const minhas = db.aulas.filter(a => a.aluno_id === al.id);
       const mp = mesPag(), pg = mp && pagDe(al.id, mp);
-      return {nome: al.nome, fuso: al.fuso, agora: new Date(t).toISOString(), whatsapp: db.config.whatsapp, prazo_repor_dias: db.config.prazo_repor_dias,
+      return {janela_dias: db.config.janela_dias, nome: al.nome, fuso: al.fuso, agenda_livre: !!al.agenda_livre, agora: new Date(t).toISOString(), whatsapp: db.config.whatsapp, prazo_repor_dias: db.config.prazo_repor_dias,
         plano: {valor: al.valor_mensal, aulas: al.aulas_por_mes},
         pagamento: mp ? {aberto: true, mes: mp, prazo: somaDias(proxMes(mp.slice(0, 7)) + "-01", 4), valor: pg.valor ?? al.valor_mensal, desconto: pg.desconto, motivo: pg.motivo, pago: pg.pago, informado: pg.informado, aulas: pg.aulas ?? al.aulas_por_mes, texto: db.config.texto_pagamento} : {aberto: false},
         a_repor: minhas.filter(a => a.status === "a_repor").sort((x, y) => x.inicio.localeCompare(y.inicio)).map(js),
         aulas: minhas.filter(a => a.status !== "removida" && a.status !== "a_repor" && (sp(a.inicio).ymd.slice(0, 7) === hojeSP().slice(0, 7) || (a.status === "agendada" && Date.parse(a.inicio) > t && Date.parse(a.inicio) < t + 3 * H24))).sort((x, y) => x.inicio.localeCompare(y.inicio)).map(js),
         passadas: minhas.filter(a => a.status !== "removida" && a.status !== "a_repor" && sp(a.inicio).ymd.slice(0, 7) < hojeSP().slice(0, 7)).sort((x, y) => y.inicio.localeCompare(x.inicio)).map(js),
-        livres: db.livres.filter(l => Date.parse(l.inicio) > t && !ocupado(l.inicio)).sort((x, y) => x.inicio.localeCompare(y.inicio)),
+        livres: db.livres.filter(l => Date.parse(l.inicio) > t && !ocupado(l.inicio) && (!l.so_aluno || l.so_aluno === al.id) && Date.parse(l.inicio) < t + (db.config.janela_dias + 1) * H24).sort((x, y) => x.inicio.localeCompare(y.inicio)),
         historico: db.hist.filter(h => h.aluno_id === al.id).slice(0, 40)};
     },
     aluno_reagendar({p_token, p_aula, p_livre}){
@@ -1370,9 +1470,9 @@ function apiDemo(){
       db.pags[p_aluno + mes] = {...old, aulas: p_aulas ?? null, valor: p_valor, desconto: p_desconto || 0, motivo: (p_motivo || "").trim() || null, pago: !!p_pago, pago_em: p_pago ? (old.pago ? old.pago_em : new Date().toISOString()) : null};
       return {ok: true};
     },
-    prof_livre_fixo_add({p_chave, p_dia, p_hora, p_dur}){ prof(p_chave);
+    prof_livre_fixo_add({p_chave, p_dia, p_hora, p_dur, p_aluno}){ prof(p_chave);
       if (db.lfixos.some(x => x.dia_semana === p_dia && x.hora === p_hora)) erro("Esse horário livre fixo já existe.");
-      db.lfixos.push({id: uid(), dia_semana: p_dia, hora: p_hora, duracao_min: p_dur || 60}); db.lfixos.sort((x, y) => ((x.dia_semana + 6) % 7) - ((y.dia_semana + 6) % 7) || x.hora.localeCompare(y.hora)); gerar(); return {ok: true}; },
+      db.lfixos.push({id: uid(), dia_semana: p_dia, hora: p_hora, duracao_min: p_dur || 50, so_aluno: p_aluno || null}); db.lfixos.sort((x, y) => ((x.dia_semana + 6) % 7) - ((y.dia_semana + 6) % 7) || x.hora.localeCompare(y.hora)); gerar(); return {ok: true}; },
     prof_livre_fixo_del({p_chave, p_id}){ prof(p_chave); db.livres = db.livres.filter(l => !(l.fixo_id === p_id && Date.parse(l.inicio) > agora())); db.lfixos = db.lfixos.filter(x => x.id !== p_id); return {ok: true}; },
     prof_aula_credito({p_chave, p_id}){ prof(p_chave); const a = db.aulas.find(x => x.id === p_id) || erro("Aula não encontrada.");
       if (a.status === "a_repor") erro("Essa aula já está para repor."); a.status = "a_repor"; a.motivo_repor = "credito"; hist(a.aluno_id, a.id, "credito", a.inicio, null, "professora"); return {ok: true}; },
@@ -1386,8 +1486,18 @@ function apiDemo(){
       hist(p_aluno, null, "bonus", new Date(agora()).toISOString(), null, "professora", `${q} aula(s) bônus`); return {ok: true}; },
     prof_prazo_repor({p_chave, p_dias}){ prof(p_chave); db.config.prazo_repor_dias = Math.max(p_dias || 0, 0); return {ok: true}; },
     prof_aula_prazo({p_chave, p_id, p_ate}){ prof(p_chave); const a = db.aulas.find(x => x.id === p_id); if (a && a.status === "a_repor") a.repor_ate = p_ate || null; return {ok: true}; },
+    aluno_marcar({p_token, p_livre}){ const al = alunoTok(p_token); if (!al.agenda_livre) erro("Para marcar uma aula nova, fale com a teacher Jessy.");
+      const l = db.livres.find(x => x.id === p_livre) || erro("Esse horário acabou de ser ocupado. Escolha outro.");
+      if (Date.parse(l.inicio) <= agora() || ocupado(l.inicio)) erro("Esse horário acabou de ser ocupado. Escolha outro.");
+      const m = sp(l.inicio).ymd.slice(0, 7);
+      if (al.aulas_por_mes && db.aulas.filter(a => a.aluno_id === al.id && ["agendada", "cancelada_cobrada", "falta", "expirada"].includes(a.status) && !a.reposicao && a.motivo_repor !== "bonus" && a.motivo_repor !== "manual" && sp(a.inicio).ymd.slice(0, 7) === m).length >= al.aulas_por_mes)
+        erro(`Você já marcou as ${al.aulas_por_mes} aulas deste mês. 🌸`);
+      const id = uid(); db.aulas.push({id, aluno_id: al.id, inicio: l.inicio, duracao_min: l.duracao_min, status: "agendada", reagendamentos: 0, fixa_id: null, observacao: null, reposicao: false});
+      db.livres = db.livres.filter(x => x !== l); hist(al.id, id, "marcou", null, l.inicio, "aluno"); return {ok: true}; },
+    prof_aluno_livre({p_chave, p_id, p_livre}){ prof(p_chave); const a = db.alunos.find(x => x.id === p_id); if (a) a.agenda_livre = !!p_livre; return {ok: true}; },
     aluno_definir_fuso({p_token, p_fuso}){ const al = alunoTok(p_token); al.fuso = p_fuso; return {ok: true}; },
     prof_aluno_fuso({p_chave, p_id, p_fuso}){ prof(p_chave); const a = db.alunos.find(x => x.id === p_id); if (a) a.fuso = p_fuso; return {ok: true}; },
+    prof_janela({p_chave, p_dias}){ prof(p_chave); db.config.janela_dias = Math.max(Math.min(p_dias || 30, 365), 1); return {ok: true}; },
     prof_whatsapp({p_chave, p_numero}){ prof(p_chave); db.config.whatsapp = String(p_numero || "").replace(/\D/g, "") || null; return {ok: true}; },
     prof_texto_pagamento({p_chave, p_texto}){ prof(p_chave); db.config.texto_pagamento = (p_texto || "").trim() || null; return {ok: true}; },
     prof_aluno_novo_link({p_chave, p_id}){ prof(p_chave); const a = db.alunos.find(x => x.id === p_id); a.token = uid(); return {token: a.token}; },
@@ -1398,8 +1508,8 @@ function apiDemo(){
     prof_fixa_del({p_chave, p_id}){ prof(p_chave);
       db.aulas = db.aulas.filter(a => !(a.fixa_id === p_id && a.status === "agendada" && a.reagendamentos === 0 && Date.parse(a.inicio) > agora()));
       db.aulas.forEach(a => { if (a.fixa_id === p_id) a.fixa_id = null; }); db.fixas = db.fixas.filter(f => f.id !== p_id); return {ok: true}; },
-    prof_livre_add({p_chave, p_data, p_hora, p_dur, p_semanas}){ prof(p_chave); let n = 0;
-      for (let i = 0; i < Math.max(p_semanas || 1, 1); i++) { const ini = ts(somaDias(p_data, i * 7), p_hora); if (Date.parse(ini) > agora() && !ocupado(ini) && !emFerias(somaDias(p_data, i * 7)) && addLivre(ini, p_dur || 60)) n++; }
+    prof_livre_add({p_chave, p_data, p_hora, p_dur, p_semanas, p_aluno}){ prof(p_chave); let n = 0;
+      for (let i = 0; i < Math.max(p_semanas || 1, 1); i++) { const ini = ts(somaDias(p_data, i * 7), p_hora); if (Date.parse(ini) > agora() && !ocupado(ini) && !emFerias(somaDias(p_data, i * 7)) && addLivre(ini, p_dur || 50)) { n++; db.livres[db.livres.length - 1].so_aluno = p_aluno || null; } }
       return {criados: n}; },
     prof_livre_del({p_chave, p_id}){ prof(p_chave); db.livres = db.livres.filter(l => l.id !== p_id); return {ok: true}; },
     prof_aula_salvar({p_chave, p_id, p_aluno, p_data, p_hora, p_dur, p_status, p_reagendamentos, p_obs}){
