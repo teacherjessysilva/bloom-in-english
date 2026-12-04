@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bloom in English · Quer começar suas aulas?</title>
+<meta name="description" content="Aulas de inglês online com a Teacher Jessy. Preencha o formulário e escolha seu horário.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --rosa:#f7dde5; --rosa-claro:#fdf3f6; --rosa-forte:#e48aa6;
+    --azul:#1d2847; --azul-suave:#3b4a75; --cinza:#6b7189;
+    --linha:#ecd3dc; --branco:#fff; --ok:#2f8a63; --erro:#c0394f;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Nunito',system-ui,sans-serif;color:var(--azul);
+       background:linear-gradient(180deg,var(--rosa) 0,var(--rosa-claro) 340px,#fff 100%);line-height:1.55}
+  .wrap{max-width:720px;margin:0 auto;padding:32px 18px 60px}
+  header{text-align:center;margin-bottom:26px}
+  .logo{font-family:'Fraunces',serif;font-size:34px;font-weight:700;letter-spacing:-.5px}
+  .logo span{color:var(--rosa-forte)}
+  .sub{font-size:14px;color:var(--azul-suave);font-weight:700;letter-spacing:2px;text-transform:uppercase;margin-top:2px}
+  .card{background:var(--branco);border:1px solid var(--linha);border-radius:22px;padding:26px 24px;margin-bottom:18px;
+        box-shadow:0 8px 28px rgba(29,40,71,.06)}
+  h1{font-family:'Fraunces',serif;font-size:30px;margin:0 0 6px}
+  h2{font-family:'Fraunces',serif;font-size:21px;margin:0 0 14px;display:flex;align-items:center;gap:8px}
+  .lead{color:var(--azul-suave);margin:0}
+  label.campo{display:block;font-weight:700;font-size:15px;margin:14px 0 6px}
+  .dica{font-weight:400;color:var(--cinza);font-size:13px}
+  input[type=text],input[type=email],input[type=tel],input[type=number],textarea{
+    width:100%;padding:12px 14px;border:1.5px solid var(--linha);border-radius:12px;font:inherit;color:var(--azul);background:#fffafb}
+  input:focus,textarea:focus{outline:none;border-color:var(--rosa-forte);box-shadow:0 0 0 4px rgba(228,138,166,.18)}
+  textarea{min-height:88px;resize:vertical}
+  .linha2{display:grid;grid-template-columns:1fr 130px;gap:12px}
+  @media(max-width:520px){.linha2{grid-template-columns:1fr}}
+  .escondido{display:none}
+  .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+
+  .dias{display:grid;gap:12px}
+  .dia{border:1.5px solid var(--linha);border-radius:14px;padding:12px 14px;background:var(--rosa-claro)}
+  .dia b{display:block;margin-bottom:8px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip input{display:none}
+  .chip span{display:inline-block;padding:8px 16px;border-radius:999px;border:1.5px solid var(--rosa-forte);
+             background:#fff;font-weight:700;cursor:pointer;transition:.15s;user-select:none}
+  .chip input:checked + span{background:var(--azul);border-color:var(--azul);color:#fff}
+  .chip span:hover{transform:translateY(-1px)}
+  .carregando{color:var(--cinza);font-style:italic}
+
+  .opcoes{display:grid;gap:8px}
+  .opt{display:flex;gap:10px;align-items:flex-start;padding:11px 14px;border:1.5px solid var(--linha);border-radius:12px;cursor:pointer;background:#fff}
+  .opt:has(input:checked){border-color:var(--azul);background:#f2f4fa}
+  .opt input{margin-top:4px;accent-color:var(--azul)}
+
+  .espera{background:#f2f4fa;border-radius:14px;padding:14px;margin-top:16px}
+  .outros{margin:10px 0 0;padding-left:18px;font-size:14px}
+  .outros a{color:var(--azul-suave);font-weight:700}
+
+  .precos{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:560px){.precos{grid-template-columns:1fr}}
+  .preco-bloco h3{margin:0 0 8px;font-size:15px;text-transform:uppercase;letter-spacing:1.5px;color:var(--rosa-forte)}
+  .preco{padding:10px 0;border-bottom:1px dashed var(--linha)}
+  .preco:last-child{border-bottom:0}
+  .preco strong{font-family:'Fraunces',serif;font-size:22px}
+  .preco small{display:block;color:var(--cinza)}
+
+  .consent{display:flex;gap:10px;align-items:flex-start;font-size:14px;color:var(--azul-suave)}
+  .consent input{margin-top:4px;accent-color:var(--azul)}
+  button.enviar{width:100%;margin-top:18px;padding:16px;border:0;border-radius:14px;background:var(--azul);color:#fff;
+                font:800 18px 'Nunito',sans-serif;cursor:pointer;transition:.15s}
+  button.enviar:hover{background:var(--azul-suave)}
+  button.enviar:disabled{opacity:.6;cursor:wait}
+  .erro{color:var(--erro);font-weight:700;font-size:14px;margin-top:10px;min-height:1em}
+
+  /* Tela de sucesso */
+  #sucesso{text-align:center;padding:44px 26px}
+  #sucesso .flor{font-size:64px;animation:pop .6s ease}
+  @keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+  #sucesso h1{font-size:34px;margin-top:8px}
+  #sucesso p{font-size:17px;color:var(--azul-suave);max-width:460px;margin:10px auto 0}
+  .passo{display:inline-block;background:var(--rosa);color:var(--azul);font-weight:800;border-radius:999px;padding:4px 14px;font-size:13px;margin-top:22px;letter-spacing:1px;text-transform:uppercase}
+  a.zap{display:inline-flex;align-items:center;gap:10px;margin-top:14px;padding:16px 26px;border-radius:14px;background:#25d366;color:#fff;
+        font-weight:800;font-size:18px;text-decoration:none;box-shadow:0 8px 22px rgba(37,211,102,.3);transition:.15s}
+  a.zap:hover{transform:translateY(-2px)}
+  footer{text-align:center;color:var(--cinza);font-size:13px;margin-top:24px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🌸 bloom <span>in English</span></div>
+    <div class="sub">with Teacher Jessy</div>
+  </header>
+
+  <!-- ================= FORMULÁRIO ================= -->
+  <form id="form" novalidate>
+    <div class="card">
+      <h1>Quer começar suas aulas?</h1>
+      <p class="lead">Conte um pouquinho sobre você e escolha os horários que funcionam. As aulas são online, individuais ou em dupla.</p>
+    </div>
+
+    <div class="card">
+      <h2>👤 Sobre você</h2>
+      <div class="hp" aria-hidden="true"><label>Não preencha: <input type="text" name="site" tabindex="-1" autocomplete="off"></label></div>
+      <div class="linha2">
+        <div><label class="campo" for="nome">Nome *</label><input type="text" id="nome" required autocomplete="name"></div>
+        <div><label class="campo" for="idade">Idade</label><input type="number" id="idade" min="4" max="110" inputmode="numeric"></div>
+      </div>
+      <div id="boxResp" class="escondido">
+        <label class="campo" for="responsavel">Nome e telefone do responsável <span class="dica">(para menores de 18 anos)</span></label>
+        <input type="text" id="responsavel">
+      </div>
+      <label class="campo" for="cidade">Onde você mora? <span class="dica">(cidade e país)</span></label>
+      <input type="text" id="cidade" placeholder="Ex.: São Paulo, Brasil">
+      <label class="campo" for="whatsapp">Telefone / WhatsApp * <span class="dica">(com DDD ou código do país)</span></label>
+      <input type="tel" id="whatsapp" required placeholder="(11) 91234-5678" autocomplete="tel">
+      <label class="campo" for="email">E-mail</label>
+      <input type="email" id="email" autocomplete="email">
+    </div>
+
+    <div class="card">
+      <h2>🕗 Horários disponíveis</h2>
+      <p class="lead" style="margin-bottom:14px">Marque todos os horários que funcionam para você <b>(horário de Brasília)</b>.</p>
+      <div id="vagas" class="dias"><p class="carregando">Carregando horários…</p></div>
+
+      <div class="espera">
+        <label class="consent" style="color:var(--azul);font-weight:700">
+          <input type="checkbox" id="espera"> Nenhum horário funciona? Sim, quero entrar na lista de espera
+        </label>
+        <div id="boxEspera" class="escondido">
+          <label class="campo" for="preferencia">Quais dias e horários seriam melhores para você?</label>
+          <textarea id="preferencia" placeholder="Ex.: segundas e quintas à noite, depois das 19h"></textarea>
+        </div>
+        <p style="font-size:14px;margin:14px 0 0;color:var(--azul-suave)">Se preferir começar já, aqui vão outros professores que eu indico:</p>
+        <ul class="outros">
+          <li>Teacher Paulo · <a href="https://wa.me/5511949043701" target="_blank" rel="noopener">WhatsApp</a></li>
+          <li>Teacher Matt · <a href="https://www.instagram.com/nobordersenglish/" target="_blank" rel="noopener">Instagram</a></li>
+          <li>Teacher José Vicente (intermediário e avançado) · <a href="https://wa.me/5511938040852" target="_blank" rel="noopener">WhatsApp</a></li>
+          <li>Escola de inglês só para mulheres · <a href="https://www.instagram.com/englishforher/" target="_blank" rel="noopener">Instagram</a></li>
+          <li>Teacher Paula · <a href="https://www.instagram.com/paulinhapons/" target="_blank" rel="noopener">Instagram</a></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>✨ Seu inglês</h2>
+      <label class="campo" for="dificuldades">Quais você acha que são suas maiores dificuldades?</label>
+      <textarea id="dificuldades"></textarea>
+
+      <label class="campo">Quando você gostaria de começar?</label>
+      <div class="opcoes" id="urgencia">
+        <label class="opt"><input type="radio" name="urgencia" value="Quero começar já"> Quero começar já</label>
+        <label class="opt"><input type="radio" name="urgencia" value="Nas próximas semanas"> Nas próximas semanas</label>
+        <label class="opt"><input type="radio" name="urgencia" value="Sem pressa"> Sem pressa</label>
+      </div>
+
+      <label class="campo" for="objetivos">Quais são seus objetivos com o inglês?</label>
+      <textarea id="objetivos"></textarea>
+
+      <label class="campo">Como você se sente falando inglês hoje?</label>
+      <div class="opcoes">
+        <label class="opt"><input type="radio" name="confianca" value="Travo e fico com vergonha"> Travo e fico com vergonha</label>
+        <label class="opt"><input type="radio" name="confianca" value="Entendo mais do que consigo falar"> Entendo mais do que consigo falar</label>
+        <label class="opt"><input type="radio" name="confianca" value="Me viro em situações simples"> Me viro em situações simples</label>
+        <label class="opt"><input type="radio" name="confianca" value="Falo com confiança na maioria das situações"> Falo com confiança na maioria das situações</label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>💸 Valores</h2>
+      <div class="precos">
+        <div class="preco-bloco">
+          <h3>Individual</h3>
+          <div class="preco"><strong>R$ 55</strong><small>aula avulsa · 50 min</small></div>
+          <div class="preco"><strong>R$ 220</strong><small>4 aulas por mês · 50 min</small></div>
+          <div class="preco"><strong>R$ 440</strong><small>2x por semana · 50 min (ou R$ 400 com aulas de 45 min)</small></div>
+        </div>
+        <div class="preco-bloco">
+          <h3>Dupla</h3>
+          <div class="preco"><strong>R$ 300</strong><small>4 aulas por mês</small></div>
+          <div class="preco"><strong>R$ 600</strong><small>2x por semana</small></div>
+        </div>
+      </div>
+      <p style="font-size:13px;color:var(--cinza);margin:12px 0 0">Todas as aulas são online.</p>
+    </div>
+
+    <div class="card">
+      <label class="consent"><input type="checkbox" id="consent"> Autorizo o uso dos meus dados apenas para que a Teacher Jessy entre em contato comigo sobre as aulas.</label>
+      <button type="submit" class="enviar" id="btnEnviar">Enviar 🌸</button>
+      <div class="erro" id="erro"></div>
+    </div>
+  </form>
+
+  <!-- ================= TELA DE SUCESSO ================= -->
+  <div id="sucesso" class="card escondido">
+    <div class="flor">🌸</div>
+    <h1>Formulário enviado!</h1>
+    <p>Obrigada, <b id="sucNome"></b>! Recebi suas respostas.</p>
+    <div id="boxZap">
+      <div class="passo">Último passo</div>
+      <p>Agora mande uma mensagem para a <b>Teacher Jessy</b> avisando que você tem interesse nas aulas. 💬</p>
+      <a class="zap" id="linkZap" href="#" target="_blank" rel="noopener">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="#fff" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.8 14.2c-.2.7-1.4 1.3-2 1.4-.5.1-1.2.1-1.9-.1-.4-.1-1-.3-1.7-.6-3-1.3-4.9-4.3-5-4.5-.2-.2-1.2-1.6-1.2-3s.8-2.2 1-2.5c.3-.3.6-.4.8-.4h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.3 0 .5l-.3.5-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.6 2.1 1.1 1 2 1.3 2.3 1.4.3.1.5.1.6-.1l.9-1.1c.2-.3.4-.2.7-.1l2 .9c.3.1.5.2.5.3.1.2.1.7-.1 1.4Z"/></svg>
+        Mandar mensagem no WhatsApp
+      </a>
+    </div>
+  </div>
+
+  <footer>Bloom in English · Teacher Jessy 🌸</footer>
+</div>
+
+<script>
+/* ===== CONFIGURAÇÃO: cole aqui os mesmos dados do Supabase usados na agenda =====
+   Supabase > Project Settings > API > "Project URL" e a chave "anon public" */
+const SUPABASE_URL = 'https://gtskqbwvjjzepeewhvso.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_zgiPd1xLEZvbZ_9wKXiwKA_f9xGOUvb';
+/* ============================================================================== */
+
+const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+let cfg = { whatsapp:'', mensagem:'' };
+
+async function rpc(fn, body){
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method:'POST',
+    headers: Object.assign({ 'apikey':SUPABASE_KEY, 'Content-Type':'application/json' },
+      SUPABASE_KEY.startsWith('sb_') ? {} : { 'Authorization':`Bearer ${SUPABASE_KEY}` }),
+    body: JSON.stringify(body || {})
+  });
+  const txt = await r.text();
+  if(!r.ok) throw new Error(txt);
+  return txt ? JSON.parse(txt) : null;
+}
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+async function carregar(){
+  try{
+    const d = await rpc('mat_publico');
+    cfg.whatsapp = d.whatsapp || ''; cfg.mensagem = d.mensagem || '';
+    const porDia = {};
+    (d.vagas || []).forEach(v => (porDia[v.dia_semana] ||= []).push(v.hora));
+    const ordem = [1,2,3,4,5,6,0].filter(k => porDia[k]);
+    if(!ordem.length){
+      $('vagas').innerHTML = '<p class="carregando">No momento todos os horários estão preenchidos 💛 Entre na lista de espera abaixo que eu te aviso quando abrir uma vaga!</p>';
+      return;
+    }
+    $('vagas').innerHTML = ordem.map(k => `
+      <div class="dia"><b>${DIAS[k]}</b><div class="chips">
+        ${porDia[k].map(h => `<label class="chip"><input type="checkbox" name="horario" value="${esc(DIAS[k]+' '+h)}"><span>${esc(h)}</span></label>`).join('')}
+      </div></div>`).join('');
+  }catch(e){
+    console.error(e);
+    $('vagas').innerHTML = '<p class="carregando">Não consegui carregar os horários agora. Você pode escrever sua preferência na lista de espera abaixo. 💛</p>';
+  }
+}
+
+$('idade').addEventListener('input', e => {
+  const n = parseInt(e.target.value, 10);
+  $('boxResp').classList.toggle('escondido', !(n > 0 && n < 18));
+});
+$('espera').addEventListener('change', e => $('boxEspera').classList.toggle('escondido', !e.target.checked));
+
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('erro').textContent = '';
+  if(document.querySelector('[name=site]').value) return; // robô
+  const nome = $('nome').value.trim(), whatsapp = $('whatsapp').value.trim();
+  const horarios = [...document.querySelectorAll('[name=horario]:checked')].map(i => i.value);
+  const idade = parseInt($('idade').value, 10);
+  if(!nome){ $('erro').textContent = 'Escreva seu nome, por favor.'; $('nome').focus(); return; }
+  if(!whatsapp){ $('erro').textContent = 'Coloque seu telefone/WhatsApp, por favor.'; $('whatsapp').focus(); return; }
+  if(idade > 0 && idade < 18 && !$('responsavel').value.trim()){ $('erro').textContent = 'Para menores de 18 anos, coloque o nome e telefone do responsável.'; $('responsavel').focus(); return; }
+  if(!horarios.length && !$('espera').checked){ $('erro').textContent = 'Marque pelo menos um horário ou entre na lista de espera.'; return; }
+  if(!$('consent').checked){ $('erro').textContent = 'Marque a autorização para eu poder entrar em contato. 🌸'; return; }
+
+  const dados = {
+    nome, whatsapp, idade: $('idade').value, responsavel: $('responsavel').value.trim(),
+    cidade: $('cidade').value.trim(), email: $('email').value.trim(), horarios,
+    lista_espera: $('espera').checked, preferencia: $('preferencia').value.trim(),
+    dificuldades: $('dificuldades').value.trim(), objetivos: $('objetivos').value.trim(),
+    urgencia: (document.querySelector('[name=urgencia]:checked')||{}).value || '',
+    confianca: (document.querySelector('[name=confianca]:checked')||{}).value || ''
+  };
+  $('btnEnviar').disabled = true; $('btnEnviar').textContent = 'Enviando…';
+  try{
+    await rpc('mat_enviar', { d: dados });
+    mostrarSucesso(nome);
+  }catch(err){
+    console.error(err);
+    $('erro').textContent = 'Ops, não consegui enviar. Confira sua internet e tente de novo.';
+    $('btnEnviar').disabled = false; $('btnEnviar').textContent = 'Enviar 🌸';
+  }
+});
+
+function mostrarSucesso(nome){
+  $('form').classList.add('escondido');
+  $('sucesso').classList.remove('escondido');
+  $('sucNome').textContent = nome.split(' ')[0];
+  const numero = (cfg.whatsapp || '').replace(/\D/g, '');
+  if(numero){
+    const msg = (cfg.mensagem || 'Oi, Teacher Jessy! Tenho interesse nas suas aulas. Meu nome é {nome}.').replace('{nome}', nome);
+    $('linkZap').href = `https://wa.me/${numero}?text=${encodeURIComponent(msg)}`;
+  }else{
+    $('linkZap').style.display = 'none';
+  }
+  window.scrollTo({ top:0, behavior:'smooth' });
+}
+
+carregar();
+</script>
+</body>
+</html>

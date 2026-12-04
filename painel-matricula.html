@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Painel · Novos alunos · Bloom in English</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--rosa:#f7dde5;--rosa-claro:#fdf3f6;--rosa-forte:#e48aa6;--azul:#1d2847;--azul-suave:#3b4a75;--cinza:#6b7189;--linha:#ecd3dc;--ok:#2f8a63;--erro:#c0394f}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Nunito',system-ui,sans-serif;color:var(--azul);background:var(--rosa-claro);line-height:1.5}
+  .wrap{max-width:900px;margin:0 auto;padding:24px 16px 60px}
+  header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+  .logo{font-family:'Fraunces',serif;font-size:26px;font-weight:700}
+  .logo span{color:var(--rosa-forte)}
+  .logo small{display:block;font:700 12px 'Nunito';letter-spacing:2px;text-transform:uppercase;color:var(--azul-suave)}
+  a.ver{font-weight:700;color:var(--azul-suave);font-size:14px}
+  .abas{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  .aba{border:0;padding:11px 18px;border-radius:999px;background:#fff;color:var(--azul);font:800 15px 'Nunito';cursor:pointer;border:1.5px solid var(--linha)}
+  .aba.ativa{background:var(--azul);color:#fff;border-color:var(--azul)}
+  .badge{display:inline-block;min-width:22px;padding:0 7px;border-radius:999px;background:var(--rosa-forte);color:#fff;font-size:12px;margin-left:4px}
+  .painel{display:none}.painel.ativo{display:block}
+  .card{background:#fff;border:1px solid var(--linha);border-radius:18px;padding:20px;margin-bottom:14px;box-shadow:0 6px 20px rgba(29,40,71,.05)}
+  h2{font-family:'Fraunces',serif;margin:0 0 12px;font-size:21px}
+  .muted{color:var(--cinza);font-size:14px}
+  select,input,textarea{font:inherit;color:var(--azul);padding:10px 12px;border:1.5px solid var(--linha);border-radius:10px;background:#fffafb}
+  textarea{width:100%;min-height:70px}
+  button{font:700 14px 'Nunito';cursor:pointer;border-radius:10px;border:0;padding:10px 16px}
+  .btn{background:var(--azul);color:#fff}.btn:hover{background:var(--azul-suave)}
+  .btn-sec{background:var(--rosa);color:var(--azul)}
+  .btn-x{background:transparent;color:var(--erro);padding:6px 10px}
+  .addvaga{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .dia{margin-top:14px}
+  .dia b{display:block;margin-bottom:6px}
+  .vaga{display:inline-flex;align-items:center;gap:4px;margin:0 8px 8px 0;padding:6px 6px 6px 14px;border-radius:999px;border:1.5px solid var(--azul);font-weight:800}
+  .vaga.off{border-style:dashed;border-color:var(--cinza);color:var(--cinza);text-decoration:line-through}
+  .vaga button{padding:4px 9px;border-radius:999px;font-size:12px}
+  .tog{background:var(--rosa-claro);color:var(--azul)}
+  .filtros{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+  .filtro{background:#fff;border:1.5px solid var(--linha);color:var(--azul);border-radius:999px;padding:7px 14px}
+  .filtro.ativo{background:var(--rosa);border-color:var(--rosa-forte)}
+  .insc{border-left:6px solid var(--rosa-forte)}
+  .insc.conversando{border-left-color:#e0a83b}.insc.matriculado{border-left-color:var(--ok)}.insc.arquivado{border-left-color:#c7c9d3;opacity:.75}
+  .insc-top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .insc h3{margin:0;font-family:'Fraunces',serif;font-size:20px}
+  .tags{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+  .tag{background:var(--rosa-claro);border:1px solid var(--linha);border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700}
+  .tag.esp{background:#f2f4fa;border-color:#d5dbef}
+  dl{display:grid;grid-template-columns:150px 1fr;gap:4px 12px;margin:10px 0;font-size:14px}
+  dt{color:var(--cinza);font-weight:700}dd{margin:0;white-space:pre-wrap}
+  @media(max-width:560px){dl{grid-template-columns:1fr}dt{margin-top:6px}}
+  .acoes{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+  a.zap{background:#25d366;color:#fff;text-decoration:none;font-weight:800;padding:9px 14px;border-radius:10px;font-size:14px}
+  #login{max-width:420px;margin:60px auto;text-align:center}
+  #login input{width:100%;margin:12px 0}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--azul);color:#fff;padding:10px 18px;border-radius:999px;font-weight:700;opacity:0;transition:.25s;pointer-events:none}
+  .toast.on{opacity:1}
+  .vazio{text-align:center;color:var(--cinza);padding:26px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">🌸 bloom <span>in English</span><small>Painel · novos alunos</small></div>
+    <a class="ver" href="matricula.html" target="_blank">Ver formulário ↗</a>
+  </header>
+
+  <div id="login" class="card" style="display:none">
+    <h2>Entrar no painel</h2>
+    <p class="muted">Cole a chave que apareceu no Supabase quando você rodou o SQL.</p>
+    <input type="password" id="chaveInput" placeholder="sua chave">
+    <button class="btn" id="btnEntrar">Entrar</button>
+    <p class="muted" id="loginErro" style="color:var(--erro)"></p>
+  </div>
+
+  <div id="app" style="display:none">
+    <div class="abas">
+      <button class="aba ativa" data-aba="vagas">🕗 Horários livres</button>
+      <button class="aba" data-aba="insc">💌 Interessados <span class="badge" id="badgeNovos">0</span></button>
+      <button class="aba" data-aba="config">⚙️ WhatsApp</button>
+    </div>
+
+    <!-- HORÁRIOS -->
+    <section class="painel ativo" id="p-vagas">
+      <div class="card">
+        <h2>Horários para novos alunos</h2>
+        <p class="muted">Só os horários <b>ativos</b> aparecem no formulário. Pausar esconde sem apagar (bom para quando a vaga foi preenchida e talvez volte). Horário de Brasília.</p>
+        <div class="addvaga">
+          <select id="novoDia">
+            <option value="1">Segunda</option><option value="2">Terça</option><option value="3">Quarta</option>
+            <option value="4">Quinta</option><option value="5">Sexta</option><option value="6">Sábado</option><option value="0">Domingo</option>
+          </select>
+          <input type="time" id="novaHora" value="07:00" step="300">
+          <button class="btn" id="btnAddVaga">+ Adicionar horário</button>
+        </div>
+        <div id="listaVagas"></div>
+      </div>
+    </section>
+
+    <!-- INTERESSADOS -->
+    <section class="painel" id="p-insc">
+      <div class="filtros" id="filtros">
+        <button class="filtro ativo" data-f="ativos">Em aberto</button>
+        <button class="filtro" data-f="novo">Novos</button>
+        <button class="filtro" data-f="conversando">Conversando</button>
+        <button class="filtro" data-f="matriculado">Matriculados</button>
+        <button class="filtro" data-f="espera">Lista de espera</button>
+        <button class="filtro" data-f="arquivado">Arquivados</button>
+        <button class="filtro" data-f="todos">Todos</button>
+      </div>
+      <div id="listaInsc"></div>
+    </section>
+
+    <!-- CONFIG -->
+    <section class="painel" id="p-config">
+      <div class="card">
+        <h2>Seu WhatsApp</h2>
+        <p class="muted">Depois de enviar o formulário, o aluno vê o botão "Mandar mensagem no WhatsApp", que abre uma conversa com este número.</p>
+        <label style="font-weight:700;display:block;margin:12px 0 6px">Número com código do país e DDD</label>
+        <input type="tel" id="cfgZap" placeholder="5511912345678" style="width:100%">
+        <label style="font-weight:700;display:block;margin:12px 0 6px">Mensagem que já vem escrita <span class="muted">({nome} vira o nome do aluno)</span></label>
+        <textarea id="cfgMsg"></textarea>
+        <div class="acoes"><button class="btn" id="btnSalvarCfg">Salvar</button><button class="btn-sec" id="btnTestarZap">Testar link</button></div>
+      </div>
+      <div class="card">
+        <p class="muted" style="margin:0">Este aparelho está lembrando a sua chave. <button class="btn-x" id="btnSair">Sair do painel</button></p>
+      </div>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== CONFIGURAÇÃO: os mesmos dados do Supabase do matricula.html ===== */
+const SUPABASE_URL = 'https://gtskqbwvjjzepeewhvso.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_zgiPd1xLEZvbZ_9wKXiwKA_f9xGOUvb';
+/* ====================================================================== */
+
+const DIAS = ['Domingo','Segunda','Terça','Quarta','Quinta','Sexta','Sábado'];
+const STATUS = { novo:'🆕 Novo', conversando:'💬 Conversando', matriculado:'✅ Matriculado', arquivado:'📦 Arquivado' };
+let chave = '', dados = { vagas:[], inscricoes:[] }, filtro = 'ativos';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function lsGet(k){ try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } }
+function lsSet(k,v){ try{ v ? localStorage.setItem(k,v) : localStorage.removeItem(k); }catch(e){} }
+function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'),2200); }
+
+async function rpc(fn, body){
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method:'POST',
+    headers: Object.assign({ 'apikey':SUPABASE_KEY, 'Content-Type':'application/json' },
+      SUPABASE_KEY.startsWith('sb_') ? {} : { 'Authorization':`Bearer ${SUPABASE_KEY}` }),
+    body: JSON.stringify(body || {})
+  });
+  const txt = await r.text();
+  if(!r.ok) throw new Error(txt);
+  return txt ? JSON.parse(txt) : null;
+}
+
+async function entrar(k){
+  try{
+    dados = await rpc('mat_admin_dados', { chave:k });
+    chave = k; lsSet('bloom_mat_chave', k);
+    $('login').style.display='none'; $('app').style.display='block';
+    if(new URLSearchParams(location.search).has('k')) history.replaceState(null,'',location.pathname);
+    render();
+  }catch(e){
+    console.error(e);
+    lsSet('bloom_mat_chave','');
+    $('app').style.display='none'; $('login').style.display='block';
+    $('loginErro').textContent = k ? 'Chave inválida ou sem conexão.' : '';
+  }
+}
+async function recarregar(){ dados = await rpc('mat_admin_dados', { chave }); render(); }
+
+function render(){
+  // Vagas
+  const porDia = {};
+  dados.vagas.forEach(v => (porDia[v.dia_semana] ||= []).push(v));
+  const ordem = [1,2,3,4,5,6,0].filter(k => porDia[k]);
+  $('listaVagas').innerHTML = ordem.length ? ordem.map(k => `
+    <div class="dia"><b>${DIAS[k]}</b>
+      ${porDia[k].map(v => `<span class="vaga ${v.ativo?'':'off'}">${esc(v.hora)}
+        <button class="tog" data-tog="${v.id}" data-ativo="${v.ativo}">${v.ativo?'Pausar':'Ativar'}</button>
+        <button class="btn-x" data-del="${v.id}" title="Apagar">✕</button></span>`).join('')}
+    </div>`).join('') : '<p class="vazio">Nenhum horário cadastrado. Adicione acima. O formulário vai mostrar só a lista de espera.</p>';
+
+  // Interessados
+  const novos = dados.inscricoes.filter(i => i.status==='novo').length;
+  $('badgeNovos').textContent = novos; $('badgeNovos').style.display = novos ? '' : 'none';
+  const lista = dados.inscricoes.filter(i => {
+    if(filtro==='todos') return true;
+    if(filtro==='ativos') return i.status==='novo' || i.status==='conversando';
+    if(filtro==='espera') return i.lista_espera && i.status!=='arquivado';
+    return i.status===filtro;
+  });
+  $('listaInsc').innerHTML = lista.length ? lista.map(cardInsc).join('') : '<div class="card vazio">Nada por aqui. 🌸</div>';
+
+  $('cfgZap').value = dados.whatsapp || '';
+  $('cfgMsg').value = dados.mensagem || '';
+}
+
+function linhas(pares){ return pares.filter(p => p[1]).map(([k,v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join(''); }
+function cardInsc(i){
+  const data = new Date(i.criado_em).toLocaleString('pt-BR',{ timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit', year:'2-digit', hour:'2-digit', minute:'2-digit' });
+  const num = (i.whatsapp||'').replace(/\D/g,'');
+  const numZap = num.length <= 11 ? '55'+num : num;
+  const primeiro = (i.nome||'').split(' ')[0];
+  const zapMsg = encodeURIComponent(`Oi, ${primeiro}! Aqui é a Teacher Jessy 🌸 Recebi seu formulário para as aulas de inglês.`);
+  return `<div class="card insc ${esc(i.status)}">
+    <div class="insc-top"><div><h3>${esc(i.nome)}</h3><span class="muted">${data}</span></div><span class="tag">${STATUS[i.status]||esc(i.status)}</span></div>
+    <div class="tags">
+      ${(i.horarios||[]).map(h=>`<span class="tag">🕗 ${esc(h)}</span>`).join('')}
+      ${i.lista_espera?'<span class="tag esp">⏳ Lista de espera</span>':''}
+    </div>
+    <dl>${linhas([
+      ['WhatsApp',i.whatsapp],['E-mail',i.email],['Idade',i.idade],['Responsável',i.responsavel],['Mora em',i.cidade],
+      ['Prefere',i.preferencia],['Começar',i.urgencia],['Ao falar',i.confianca],['Dificuldades',i.dificuldades],['Objetivos',i.objetivos]
+    ])}</dl>
+    <textarea data-notas="${i.id}" placeholder="Suas anotações (só você vê)">${esc(i.notas||'')}</textarea>
+    <div class="acoes">
+      ${num?`<a class="zap" href="https://wa.me/${numZap}?text=${zapMsg}" target="_blank" rel="noopener">WhatsApp</a>`:''}
+      <select data-status="${i.id}">${Object.entries(STATUS).map(([k,v])=>`<option value="${k}" ${k===i.status?'selected':''}>${v}</option>`).join('')}</select>
+      <button class="btn-sec" data-salvar="${i.id}">Salvar anotação</button>
+      <button class="btn-x" data-apagar="${i.id}">Apagar</button>
+    </div>
+  </div>`;
+}
+
+// Eventos
+document.querySelectorAll('.aba').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.aba').forEach(x => x.classList.toggle('ativa', x===b));
+  document.querySelectorAll('.painel').forEach(p => p.classList.toggle('ativo', p.id==='p-'+b.dataset.aba));
+});
+$('filtros').onclick = e => {
+  const b = e.target.closest('.filtro'); if(!b) return;
+  filtro = b.dataset.f;
+  document.querySelectorAll('.filtro').forEach(x => x.classList.toggle('ativo', x===b));
+  render();
+};
+$('btnAddVaga').onclick = async () => {
+  const hora = $('novaHora').value; if(!hora) return toast('Escolha a hora');
+  const dia = +$('novoDia').value;
+  if(dados.vagas.some(v => v.dia_semana===dia && v.hora===hora)) return toast('Esse horário já existe');
+  try{ await rpc('mat_admin_vaga_add', { chave, p_dia:dia, p_hora:hora }); await recarregar(); toast('Horário adicionado 🌸'); }
+  catch(e){ console.error(e); toast('Não consegui salvar'); }
+};
+$('listaVagas').onclick = async e => {
+  const t = e.target;
+  try{
+    if(t.dataset.tog){ await rpc('mat_admin_vaga_ativo', { chave, p_id:+t.dataset.tog, p_ativo: t.dataset.ativo!=='true' }); await recarregar(); toast('Atualizado'); }
+    if(t.dataset.del && confirm('Apagar este horário?')){ await rpc('mat_admin_vaga_del', { chave, p_id:+t.dataset.del }); await recarregar(); toast('Apagado'); }
+  }catch(err){ console.error(err); toast('Não consegui salvar'); }
+};
+$('listaInsc').addEventListener('change', async e => {
+  const id = e.target.dataset.status; if(!id) return;
+  const notas = document.querySelector(`[data-notas="${id}"]`).value;
+  try{ await rpc('mat_admin_inscricao', { chave, p_id:+id, p_status:e.target.value, p_notas:notas }); await recarregar(); toast('Status atualizado'); }
+  catch(err){ console.error(err); toast('Não consegui salvar'); }
+});
+$('listaInsc').addEventListener('click', async e => {
+  const t = e.target;
+  try{
+    if(t.dataset.salvar){
+      const id = t.dataset.salvar;
+      const st = document.querySelector(`[data-status="${id}"]`).value;
+      await rpc('mat_admin_inscricao', { chave, p_id:+id, p_status:st, p_notas:document.querySelector(`[data-notas="${id}"]`).value });
+      await recarregar(); toast('Anotação salva');
+    }
+    if(t.dataset.apagar && confirm('Apagar esta pessoa da lista? Não dá para desfazer.')){
+      await rpc('mat_admin_inscricao_del', { chave, p_id:+t.dataset.apagar }); await recarregar(); toast('Apagado');
+    }
+  }catch(err){ console.error(err); toast('Não consegui salvar'); }
+});
+$('btnSalvarCfg').onclick = async () => {
+  try{ await rpc('mat_admin_config', { chave, p_whatsapp:$('cfgZap').value.replace(/\D/g,''), p_mensagem:$('cfgMsg').value }); await recarregar(); toast('Salvo 🌸'); }
+  catch(e){ console.error(e); toast('Não consegui salvar'); }
+};
+$('btnTestarZap').onclick = () => {
+  const n = $('cfgZap').value.replace(/\D/g,''); if(!n) return toast('Coloque o número primeiro');
+  window.open(`https://wa.me/${n}?text=${encodeURIComponent($('cfgMsg').value.replace('{nome}','Teste'))}`,'_blank');
+};
+$('btnEntrar').onclick = () => entrar($('chaveInput').value.trim());
+$('chaveInput').onkeydown = e => { if(e.key==='Enter') $('btnEntrar').click(); };
+$('btnSair').onclick = () => { lsSet('bloom_mat_chave',''); location.reload(); };
+
+entrar(new URLSearchParams(location.search).get('k') || lsGet('bloom_mat_chave'));
+</script>
+</body>
+</html>
