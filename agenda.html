@@ -50,6 +50,9 @@ button{cursor:pointer}
 .flor{width:42px;height:42px;flex:none}
 .marca small{display:block;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--rosa-escuro);font-weight:800}
 .marca h1{font-family:var(--titulo);font-weight:600;font-size:24px;margin:0;line-height:1.15}
+.chip-sel{cursor:pointer;border-color:var(--rosa-forte)}
+.chip-sel select{border:0;background:transparent;font:inherit;font-weight:800;color:var(--rosa-escuro);appearance:none;-webkit-appearance:none;padding:0 2px;cursor:pointer}
+.chip-sel select:focus{outline:2px solid var(--rosa);border-radius:6px}
 .chip-tz{margin-left:auto;background:var(--branco);border:1px solid var(--linha);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;color:var(--azul-2);white-space:nowrap}
 .demo-faixa{background:var(--azul);color:#fff;text-align:center;font-size:13px;padding:7px 12px;font-weight:700}
 .demo-faixa a{color:var(--rosa)}
@@ -276,7 +279,10 @@ label.campo{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weigh
 <script>
 "use strict";
 /* ============================== utilidades ============================== */
-const TZ = "America/Sao_Paulo";
+let TZ = "America/Sao_Paulo";
+const FUSOS = [["America/Sao_Paulo", "Brasil (Brasília)", "Brasília"], ["Europe/Lisbon", "Portugal (Lisboa)", "Portugal"], ["Europe/Madrid", "Espanha (Madri)", "Espanha"],
+  ["Atlantic/Canary", "Espanha (Ilhas Canárias)", "Canárias"], ["Europe/London", "Reino Unido (Londres)", "Reino Unido"], ["America/New_York", "EUA (Nova York / Flórida)", "EUA"]];
+const nomeFuso = tz => (FUSOS.find(f => f[0] === tz) || [tz, tz, tz])[2];
 const DIAS = ["Domingo","Segunda","Terça","Quarta","Quinta","Sexta","Sábado"];
 const DIAS_C = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
 const MESES = ["jan","fev","mar","abr","mai","jun","jul","ago","set","out","nov","dez"];
@@ -303,7 +309,10 @@ const agora = () => Date.now() + skew;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const $ = (sel, el = document) => el.querySelector(sel);
 
-const _fmt = new Intl.DateTimeFormat("en-CA", {timeZone: TZ, year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", hourCycle:"h23"});
+const mkFmt = tz => new Intl.DateTimeFormat("en-CA", {timeZone: tz, year:"numeric", month:"2-digit", day:"2-digit", hour:"2-digit", minute:"2-digit", hourCycle:"h23"});
+let _fmt = mkFmt(TZ);
+function usarFuso(tz){ try { _fmt = mkFmt(tz); TZ = tz; } catch { _fmt = mkFmt("America/Sao_Paulo"); TZ = "America/Sao_Paulo"; } }
+function horaEm(iso, tz){ try { return new Intl.DateTimeFormat("pt-BR", {timeZone: tz, hour: "2-digit", minute: "2-digit", hourCycle: "h23"}).format(new Date(iso)); } catch { return ""; } }
 function sp(iso){ // partes no horário de Brasília
   const p = {}; for (const x of _fmt.formatToParts(new Date(iso))) p[x.type] = x.value;
   const ymd = `${p.year}-${p.month}-${p.day}`;
@@ -357,9 +366,13 @@ async function copiar(txt){
 const FLOR = `<svg class="flor" viewBox="0 0 48 48" aria-hidden="true"><g transform="translate(24 24)">
   ${[0,72,144,216,288].map(r => `<ellipse rx="8" ry="13" cy="-11" fill="#f2b8ca" transform="rotate(${r})"/>`).join("")}
   <circle r="7" fill="#1f2a4d"/><circle r="3" fill="#f6d5df"/></g></svg>`;
-function topo(titulo, sub){
+const FUSOS_ALUNO = [["America/Sao_Paulo", "Brasília"], ["Europe/Lisbon", "Portugal"], ["Europe/Madrid", "Espanha"]];
+function topo(titulo, sub, escolher){
+  if (escolher) return `<header class="topo">${FLOR}<div class="marca"><small>${esc(sub)}</small><h1>${esc(titulo)}</h1></div>
+    <label class="chip-tz chip-sel" title="Toque para escolher o horário em que você vê as aulas">🕑 Horário de
+      <select id="sel-fuso" aria-label="Fuso horário">${(FUSOS_ALUNO.some(f => f[0] === TZ) ? FUSOS_ALUNO : [...FUSOS_ALUNO, [TZ, nomeFuso(TZ)]]).map(f => `<option value="${f[0]}" ${f[0] === TZ ? "selected" : ""}>${f[1]}</option>`).join("")}</select> ▾</label></header>`;
   return `<header class="topo">${FLOR}<div class="marca"><small>${esc(sub)}</small><h1>${esc(titulo)}</h1></div>
-    <span class="chip-tz" title="Todos os horários desta página estão no horário de Brasília">🕑 Horário de Brasília</span></header>`;
+    <span class="chip-tz" title="Todos os horários desta página estão no horário de ${esc(nomeFuso(TZ))}">🕑 Horário de ${esc(nomeFuso(TZ))}</span></header>`;
 }
 
 /* ============================== conexão ============================== */
@@ -389,7 +402,7 @@ async function iniciarAluno(token){
   await carregarAluno();
 }
 async function carregarAluno(){
-  try { A.dados = await API("aluno_ver", {p_token: A.token}); desenharAluno(); }
+  try { A.dados = await API("aluno_ver", {p_token: A.token}); usarFuso(A.dados.fuso || "America/Sao_Paulo"); desenharAluno(); }
   catch (e) {
     $("#app").className = "wrap estreito";
     $("#app").innerHTML = topo("Minhas aulas", "Bloom in English") +
@@ -465,7 +478,7 @@ function desenharAluno(){
   if (A.aba === "regras") corpo = abaRegras();
   if (A.aba === "pagamento") corpo = abaPagamentoAluno(d);
   const pg = d.pagamento || {}, pagPend = pg.aberto && !pg.pago && !pg.informado;
-  $("#app").innerHTML = topo(`Hi, ${nomeCurto}!`, "Bloom in English · minhas aulas") + `
+  $("#app").innerHTML = topo(`Hi, ${nomeCurto}!`, "Bloom in English · minhas aulas", true) + `
     <nav class="abas">
       <button class="aba ${A.aba === "aulas" ? "ativa" : ""}" data-aba="aulas"><i class="ia">📅</i> Aulas</button>
       <button class="aba ${A.aba === "pagamento" ? "ativa" : ""} ${pagPend ? "alerta" : ""}" data-aba="pagamento"><i class="ia">💰</i> Pagamento${pagPend ? ` <span class="exclama">!</span>` : ""}</button>
@@ -473,6 +486,11 @@ function desenharAluno(){
       <button class="aba ${A.aba === "regras" ? "ativa" : ""}" data-aba="regras"><i class="ia">📌</i> Regras</button>
     </nav>${corpo}`;
   $("#app").querySelectorAll("[data-aba]").forEach(b => b.onclick = () => { A.aba = b.dataset.aba; desenharAluno(); });
+  const sf = $("#sel-fuso"); if (sf) sf.onchange = async () => {
+    const tz = sf.value; usarFuso(tz); desenharAluno();
+    try { await API("aluno_definir_fuso", {p_token: A.token, p_fuso: tz}); A.dados.fuso = tz; toast(`Pronto! Horários de ${nomeFuso(tz)}. 🌍`); }
+    catch (e) { toast(e.message, true); }
+  };
   $("#app").querySelectorAll("[data-mes]").forEach(b => b.onclick = () => { A.mes = b.dataset.mes; desenharAluno(); });
   $("#app").querySelectorAll("[data-reag]").forEach(b => b.onclick = () => abrirReagendar(b.dataset.reag));
   $("#app").querySelectorAll("[data-repor]").forEach(b => b.onclick = () => abrirReagendar(b.dataset.repor, true));
@@ -583,7 +601,7 @@ function abaRegras(){
     ${A.dados && A.dados.prazo_repor_dias ? `<div class="regra"><div class="ico" style="background:var(--vermelho-claro)">⏳</div><div><h3>Prazo para repor: ${A.dados.prazo_repor_dias} dias</h3><p>Aulas em “Aulas para repor” precisam ser remarcadas em até ${A.dados.prazo_repor_dias} dias. Depois disso, a aula conta como dada.</p></div></div>` : ""}
     <div class="regra"><div class="ico" style="background:var(--verde-claro)">🩺</div><div><h3>Imprevistos</h3><p>Cancelou em cima da hora por saúde (com comprovante/atestado) ou por um imprevisto genuíno, como falta de energia ou internet? Mande uma mensagem para a teacher pelo WhatsApp: ela pode transformar a aula em crédito para você repor.</p></div></div>
     <div class="regra"><div class="ico" style="background:var(--amarelo-claro)">🏖️</div><div><h3>Quando a teacher não puder dar aula</h3><p>A aula aparece em “Aulas para repor”. Você escolhe o novo horário, e isso não gasta seus reagendamentos.</p></div></div>
-    <div class="regra"><div class="ico" style="background:var(--azul-claro)">🕑</div><div><h3>Horário de Brasília</h3><p>Todos os horários desta página estão no horário de Brasília.</p></div></div>
+    <div class="regra"><div class="ico" style="background:var(--azul-claro)">🕑</div><div><h3>Horário de ${esc(nomeFuso(TZ))}</h3><p>Todos os horários desta página estão no horário de ${esc(nomeFuso(TZ))}${TZ !== "America/Sao_Paulo" ? ", onde você está" : ""}.</p></div></div>
   </div>`;
 }
 
@@ -630,7 +648,7 @@ async function abrirCancelar(id){
         🩺 Em caso de saúde, você pode enviar um comprovante ou atestado médico para a teacher pelo WhatsApp.<br>
         ⚡ Se for um imprevisto genuíno (falta de energia, de internet etc.), mande uma mensagem para a teacher também.<br>
         Nesses casos ela pode transformar a aula em <b>crédito</b> para você repor em outro dia.
-        ${A.dados.whatsapp ? `<div style="margin-top:10px"><a class="btn mini" style="background:#25a35a;text-decoration:none" target="_blank" rel="noopener" href="${esc(linkZap(A.dados.whatsapp, `Oi, teacher! Tive um imprevisto e não vou conseguir ir na aula de ${quando(aula.inicio)}.`))}">💬 Falar com a teacher no WhatsApp</a></div>` : ""}</div>`});
+        ${A.dados.whatsapp ? `<div style="margin-top:10px"><a class="btn mini" style="background:#25a35a;text-decoration:none" target="_blank" rel="noopener" href="${esc(linkZap(A.dados.whatsapp, `Oi, teacher! Tive um imprevisto e não vou conseguir ir na aula de ${quando(aula.inicio)}${TZ !== "America/Sao_Paulo" ? ` (horário de ${nomeFuso(TZ)})` : ""}.`))}">💬 Falar com a teacher no WhatsApp</a></div>` : ""}</div>`});
   if (!ok) return;
   try { await API("aluno_cancelar", {p_token: A.token, p_aula: aula.id}); toast("Aula cancelada."); }
   catch (e) { toast(e.message, true); }
@@ -641,6 +659,7 @@ async function abrirCancelar(id){
 const P = {chave: null, aba: "hoje", semana: null, dados: null, alunoHist: null, hist: null};
 
 async function iniciarProf(chave){
+  usarFuso("America/Sao_Paulo");
   P.chave = chave; P.semana = inicioSemana(hojeSP());
   document.title = "Painel da professora · Bloom in English";
   await carregarProf();
@@ -740,11 +759,15 @@ function ligarProf(){
   };
 }
 
+function horaAluno(a){
+  const al = P.dados.alunos.find(x => x.id === a.aluno_id);
+  return al && al.fuso && al.fuso !== "America/Sao_Paulo" ? `${horaEm(a.inicio, al.fuso)} em ${nomeFuso(al.fuso)}` : "";
+}
 function itemAula(a){
   const passada = Date.parse(a.inicio) + a.duracao_min * 60000 <= agora();
   const cls = a.status === "cancelada_cobrada" || a.status === "falta" ? "cob" : a.status === "cancelada_prof" ? "prof" : a.status === "a_repor" ? "repor" : passada ? "passada" : "";
   const extra = a.status === "a_repor" ? "a repor" : [a.reposicao ? "reposição" : "", a.reagendamentos ? `↻${a.reagendamentos}` : "", a.fixa ? "fixa" : "avulsa"].filter(Boolean).join(" · ");
-  return `<button class="item aula-p ${cls}" data-aula="${a.id}"><span class="h">${sp(a.inicio).hm}</span> <span class="mini">${a.duracao_min}min · ${extra}</span><span class="n">${esc(nomeAluno(a.aluno_id))}</span></button>`;
+  return `<button class="item aula-p ${cls}" data-aula="${a.id}"><span class="h">${sp(a.inicio).hm}</span> <span class="mini">${a.duracao_min}min · ${extra}</span><span class="n">${esc(nomeAluno(a.aluno_id))}</span>${horaAluno(a) ? `<span class="mini">🌍 ${esc(horaAluno(a))}</span>` : ""}</button>`;
 }
 function itemLivre(l){
   return `<button class="item livre-p" data-livre="${l.id}" title="Clique para remover"><span class="h">${sp(l.inicio).hm}</span> <span class="mini">livre · ${l.duracao_min}min</span></button>`;
@@ -754,7 +777,7 @@ function abaHoje(){
   const h = hojeSP(), d = P.dados, deHoje = x => sp(x.inicio).ymd === h;
   const itens = [...d.aulas.filter(deHoje).map(a => ({t: "a", x: a})), ...d.livres.filter(deHoje).map(l => ({t: "l", x: l}))].sort((p, q) => Date.parse(p.x.inicio) - Date.parse(q.x.inicio));
   const linha = itens.length ? `<ul class="lista linha-tempo">${itens.map(({t, x}) => t === "a" ? `
-      <li><span class="hora-grande">${sp(x.inicio).hm}</span><span style="flex:1;min-width:0"><b>${esc(nomeAluno(x.aluno_id))}</b><br>
+      <li><span class="hora-grande">${sp(x.inicio).hm}</span><span style="flex:1;min-width:0"><b>${esc(nomeAluno(x.aluno_id))}</b>${horaAluno(x) ? ` <span class="muted">· 🌍 ${esc(horaAluno(x))}</span>` : ""}<br>
         <span class="tags">${rotuloStatus(x, "prof")}${x.reposicao ? `<span class="tag verde">reposição</span>` : ""}${tagOrigem(x)}${x.reagendamentos ? `<span class="tag amarelo">reagendada ${x.reagendamentos}×</span>` : ""}${x.observacao ? `<span class="tag">📝 ${esc(x.observacao)}</span>` : ""}</span></span>
         <span class="fim"><button class="btn mini claro" data-aula="${x.id}">Editar</button></span></li>` : `
       <li><span class="hora-grande" style="color:var(--rosa-escuro)">${sp(x.inicio).hm}</span><span class="muted" style="flex:1">Horário livre (${x.duracao_min} min)</span>
@@ -1015,6 +1038,7 @@ function abaAlunos(){
     <div class="aluno-cab"><div class="avatar">${esc(iniciais(a.nome))}</div><h3>${esc(a.nome)}</h3>
       ${a.ativo ? "" : `<span class="tag">pausado</span>`}<button class="btn mini claro" data-editar-aluno="${a.id}">Editar</button></div>
     <div class="muted" style="margin-top:6px">💰 ${a.valor_mensal != null ? `${brl(a.valor_mensal)} por mês` : "valor mensal não definido"}${a.aulas_por_mes ? ` · ${a.aulas_por_mes} aulas/mês` : ""}</div>
+    ${a.fuso && a.fuso !== "America/Sao_Paulo" ? `<div class="muted" style="margin-top:4px">🌍 Vê os horários de ${esc(nomeFuso(a.fuso))}</div>` : ""}
     ${a.observacao ? `<div class="muted" style="margin-top:4px">📝 ${esc(a.observacao)}</div>` : ""}
     <div class="link-box"><input readonly value="${esc(linkAluno(a.token))}" aria-label="Link do aluno"><button class="btn mini" data-copiar="${esc(a.token)}">Copiar</button><button class="btn mini rosa" data-zap="${a.id}" title="Enviar pelo WhatsApp">WhatsApp</button></div>
     <div class="muted" style="font-weight:800">Aulas fixas</div>
@@ -1138,6 +1162,7 @@ function editarAluno(id){
       <label class="campo" style="grid-column:1/-1">Nome<input name="nome" value="${esc(a.nome)}" required maxlength="80"></label>
       <label class="campo">Valor mensal (R$)<input name="valor" inputmode="decimal" value="${valorCampo(a.valor_mensal)}" placeholder="Ex.: 320,00"></label>
       <label class="campo">Aulas por mês<input name="aulas" type="number" min="1" max="40" value="${a.aulas_por_mes ?? ""}" placeholder="Ex.: 8"></label>
+      <label class="campo" style="grid-column:1/-1">Fuso horário do aluno (como ele vê os horários)<select name="fuso">${FUSOS.map(f => `<option value="${f[0]}" ${(a.fuso || "America/Sao_Paulo") === f[0] ? "selected" : ""}>${f[1]}</option>`).join("")}</select></label>
       <label class="campo" style="grid-column:1/-1">Observação (só você vê)<input name="obs" value="${esc(a.observacao || "")}" maxlength="200"></label></div>
     <label class="interruptor" style="margin-top:14px"><input type="checkbox" name="ativo" ${a.ativo ? "checked" : ""}><span><b>Aluno ativo</b><br><span class="muted">Pausado: o link para de funcionar e não são criadas novas aulas fixas.</span></span></label>
     <div class="caixa-aviso" style="margin-top:14px">🔑 <b>Gerar novo link</b> invalida o link antigo (use se o link foi parar com outra pessoa).
@@ -1154,10 +1179,11 @@ function editarAluno(id){
         texto: `<div class="caixa-aviso vermelho">Isso apaga o aluno, <b>todas as aulas e todo o histórico</b> dele. Não dá para desfazer. Se ele só parou por um tempo, desmarque “Aluno ativo”.</div>`});
       if (ok) rodar("prof_aluno_excluir", {p_id: a.id}, "Aluno excluído.");
     };
-    m.querySelector("#f-al").onsubmit = e => {
+    m.querySelector("#f-al").onsubmit = async e => {
       e.preventDefault(); const f = new FormData(e.target), valor = numOuNulo(f.get("valor"));
       if (f.get("valor") && valor == null) { toast("Confira o valor (ex.: 320,00).", true); return; }
       fecharModal();
+      if (f.get("fuso") && f.get("fuso") !== (a.fuso || "America/Sao_Paulo")) await API("prof_aluno_fuso", {p_chave: P.chave, p_id: a.id, p_fuso: f.get("fuso")}).catch(err => toast(err.message, true));
       rodar("prof_aluno_salvar", {p_id: a.id, p_nome: f.get("nome"), p_obs: f.get("obs") || null, p_ativo: f.get("ativo") === "on", p_valor: valor, p_aulas: +f.get("aulas") || null}, "Aluno salvo.");
     };
   });
@@ -1195,7 +1221,7 @@ function apiDemo(){
   const pagDe = (aid, mes) => db.pags[aid + mes] || {valor: null, desconto: 0, motivo: null, pago: false, pago_em: null, aulas: null, informado: false, informado_em: null};
   const emFerias = ymd => db.ferias.some(f => ymd >= f.de && ymd <= f.ate);
   db.lfixos = []; db.lfeitos = new Set(); db.config.whatsapp = "11999998888";
-  const novoAluno = (nome, valor = null, aulas = null) => { const a = {id: uid(), nome, token: uid(), ativo: true, observacao: null, valor_mensal: valor, aulas_por_mes: aulas}; db.alunos.push(a); return a; };
+  const novoAluno = (nome, valor = null, aulas = null) => { const a = {id: uid(), nome, token: uid(), ativo: true, observacao: null, valor_mensal: valor, aulas_por_mes: aulas, fuso: "America/Sao_Paulo"}; db.alunos.push(a); return a; };
   db.config.prazo_repor_dias = 30;
   const gerar = () => {
     const hj = hojeSP();
@@ -1239,7 +1265,7 @@ function apiDemo(){
   // dados de exemplo
   const nomes = [["Thiago", 1, "19:00"], ["Lari", 3, "18:00"], ["Aline", 2, "08:00"], ["Poliana", 4, "20:00"]];
   for (const [n, dia, hora] of nomes) { const a = novoAluno(n, [320, 280, 450, 300][nomes.findIndex(x => x[0] === n)], [4, 8, 6, 4][nomes.findIndex(x => x[0] === n)]); db.fixas.push({id: uid(), aluno_id: a.id, dia_semana: dia, hora, duracao_min: 60, desde: somaDias(hoje, -60)}); }
-  const lari = db.alunos[1], th = db.alunos[0];
+  const lari = db.alunos[1], th = db.alunos[0]; db.alunos[2].fuso = "Europe/Lisbon";
   const quase = sp(agora() + 20 * 3600000);   // uma aula da Lari daqui a ~20h (para ver o "cancelar")
   db.fixas.push({id: uid(), aluno_id: lari.id, dia_semana: dowDe(quase.ymd), hora: quase.hm.slice(0, 2) + ":00", duracao_min: 60, desde: hoje});
   gerar();
@@ -1256,7 +1282,7 @@ function apiDemo(){
       gerar(); const al = alunoTok(p_token); const t = agora();
       const minhas = db.aulas.filter(a => a.aluno_id === al.id);
       const mp = mesPag(), pg = mp && pagDe(al.id, mp);
-      return {nome: al.nome, agora: new Date(t).toISOString(), whatsapp: db.config.whatsapp, prazo_repor_dias: db.config.prazo_repor_dias,
+      return {nome: al.nome, fuso: al.fuso, agora: new Date(t).toISOString(), whatsapp: db.config.whatsapp, prazo_repor_dias: db.config.prazo_repor_dias,
         plano: {valor: al.valor_mensal, aulas: al.aulas_por_mes},
         pagamento: mp ? {aberto: true, mes: mp, prazo: somaDias(proxMes(mp.slice(0, 7)) + "-01", 4), valor: pg.valor ?? al.valor_mensal, desconto: pg.desconto, motivo: pg.motivo, pago: pg.pago, informado: pg.informado, aulas: pg.aulas ?? al.aulas_por_mes, texto: db.config.texto_pagamento} : {aberto: false},
         a_repor: minhas.filter(a => a.status === "a_repor").sort((x, y) => x.inicio.localeCompare(y.inicio)).map(js),
@@ -1360,6 +1386,8 @@ function apiDemo(){
       hist(p_aluno, null, "bonus", new Date(agora()).toISOString(), null, "professora", `${q} aula(s) bônus`); return {ok: true}; },
     prof_prazo_repor({p_chave, p_dias}){ prof(p_chave); db.config.prazo_repor_dias = Math.max(p_dias || 0, 0); return {ok: true}; },
     prof_aula_prazo({p_chave, p_id, p_ate}){ prof(p_chave); const a = db.aulas.find(x => x.id === p_id); if (a && a.status === "a_repor") a.repor_ate = p_ate || null; return {ok: true}; },
+    aluno_definir_fuso({p_token, p_fuso}){ const al = alunoTok(p_token); al.fuso = p_fuso; return {ok: true}; },
+    prof_aluno_fuso({p_chave, p_id, p_fuso}){ prof(p_chave); const a = db.alunos.find(x => x.id === p_id); if (a) a.fuso = p_fuso; return {ok: true}; },
     prof_whatsapp({p_chave, p_numero}){ prof(p_chave); db.config.whatsapp = String(p_numero || "").replace(/\D/g, "") || null; return {ok: true}; },
     prof_texto_pagamento({p_chave, p_texto}){ prof(p_chave); db.config.texto_pagamento = (p_texto || "").trim() || null; return {ok: true}; },
     prof_aluno_novo_link({p_chave, p_id}){ prof(p_chave); const a = db.alunos.find(x => x.id === p_id); a.token = uid(); return {token: a.token}; },
