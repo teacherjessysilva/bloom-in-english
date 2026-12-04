@@ -227,27 +227,38 @@ label.campo{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weigh
 .cal-dia.hoje{outline:2px solid var(--azul-claro)}
 .cal-dia i{position:absolute;top:3px;right:5px;font-style:normal;font-size:10px;opacity:.8}
 .cal-dia:disabled{cursor:default}
-.semana-card{margin-top:12px;padding:14px 14px 12px}
-.semana-tit{display:flex;justify-content:space-between;align-items:baseline;margin:0 2px 10px}
-.semana-tit b{font-family:var(--titulo);font-size:18px;font-weight:600}
-.semana-tit .muted{font-size:13px}
-.semana-aluno{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
-.sd{border:0;border-radius:14px;background:var(--cinza-claro);padding:8px 2px 7px;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--cinza);min-width:0}
-.sd small{font-size:11px;font-weight:800;text-transform:uppercase}
-.sd b{font-size:19px;color:var(--azul);font-weight:800;line-height:1.2}
-.sd span{font-size:11px;font-weight:800;white-space:nowrap}
-.sd:disabled{cursor:default;opacity:.75}
+.semana-card{margin-top:10px;padding:10px 10px 8px}
+.semana-tit{display:flex;justify-content:space-between;align-items:baseline;margin:0 4px 6px;font-size:13px}
+.semana-tit b{font-weight:800;color:var(--azul)}
+.semana-tit .muted{font-size:12px}
+.semana-aluno{display:flex;gap:4px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;position:relative}
+.semana-aluno::-webkit-scrollbar{display:none}
+.semana-aluno .sd{flex:0 0 calc((100% - 24px) / 7);scroll-snap-align:start}
+.semana-tit{gap:8px}
+.semana-tit .muted{margin-right:auto}
+.semana-nav{display:flex;gap:4px}
+.semana-nav button{border:0;background:var(--cinza-claro);color:var(--azul);width:26px;height:26px;border-radius:50%;font-size:16px;font-weight:800;line-height:1}
+.semana-nav button:hover{background:var(--rosa-claro);color:var(--rosa-escuro)}
+.sd{border:0;border-radius:10px;background:var(--cinza-claro);padding:4px 1px 3px;display:flex;flex-direction:column;align-items:center;gap:0;color:var(--cinza);min-width:0;line-height:1.15}
+.sd small{font-size:9px;font-weight:800;text-transform:uppercase}
+.sd b{font-size:15px;color:var(--azul);font-weight:800}
+.sd span{font-size:9.5px;font-weight:800;white-space:nowrap;min-height:11px}
+.sd:disabled{cursor:default;opacity:.7}
 .sd.marcada{background:var(--rosa-claro);color:var(--rosa-escuro);box-shadow:inset 0 0 0 2px var(--rosa)}
 .sd.feita{background:var(--verde-claro);color:var(--verde)}
 .sd.perdida{background:var(--vermelho-claro);color:var(--vermelho)}
-.sd.hoje{background:var(--azul);color:#fff;box-shadow:none}
+.sd.ausente{background:#f1e6da;color:#8a5a33;box-shadow:inset 0 0 0 2px #d2ae8b;opacity:1}
+.sd.ausente b{color:#6e4523}
+.sd.ausente span{font-size:8.5px}
+.lg.ausente{background:#f1e6da;box-shadow:inset 0 0 0 2px #b8875c}
+.sd.hoje{background:var(--azul);color:#fff;box-shadow:none;opacity:1}
 .sd.hoje b{color:#fff}
-.sd.hoje.marcada span{background:var(--rosa-forte);color:#fff;border-radius:999px;padding:0 6px}
-.semana-leg{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:10px;font-size:12px;color:var(--cinza);font-weight:700}
-.lg{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.sd.hoje.marcada span{color:var(--rosa)}
+.semana-leg{display:flex;flex-wrap:wrap;gap:2px 10px;margin:6px 4px 0;font-size:10.5px;color:var(--cinza);font-weight:700}
+.lg{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:3px;vertical-align:0}
 .lg.marcada{background:var(--rosa);box-shadow:inset 0 0 0 2px var(--rosa-forte)}.lg.feita{background:var(--verde-claro);box-shadow:inset 0 0 0 2px var(--verde)}.lg.perdida{background:var(--vermelho-claro);box-shadow:inset 0 0 0 2px var(--vermelho)}
 .card.aula.pisca{box-shadow:0 0 0 4px var(--rosa-forte);transition:box-shadow .3s}
-.repor-aluno{margin-top:12px;border:3px solid var(--vermelho);background:linear-gradient(135deg,#fff,var(--vermelho-claro));box-shadow:0 6px 24px rgba(201,81,109,.22)}
+.repor-aluno{margin:0 0 12px;border:3px solid var(--vermelho);background:linear-gradient(135deg,#fff,var(--vermelho-claro));box-shadow:0 6px 24px rgba(201,81,109,.22)}
 .repor-aluno .titulo-secao{color:var(--vermelho);display:flex;align-items:center;gap:10px}
 .marcar-box{border:2px solid var(--rosa);background:linear-gradient(135deg,#fff,var(--rosa-claro));margin-top:12px}
 .repor-box{border:2px solid var(--amarelo-claro);background:linear-gradient(135deg,#fff,var(--amarelo-claro))}
@@ -508,15 +519,18 @@ function semanaAluno(d){
   const hoje = hojeSP(), porData = {};
   for (const a of [...(d.passadas || []), ...d.aulas]) if (!["cancelada_prof", "removida", "a_repor"].includes(a.status)) (porData[sp(a.inicio).ymd] ||= []).push(a);
   let dias = "";
-  for (let i = -3; i <= 3; i++) {
-    const ymd = somaDias(hoje, i), aulas = (porData[ymd] || []).sort((x, y) => x.inicio.localeCompare(y.inicio)), a = aulas[0];
-    const est = !a ? "" : ["falta", "cancelada_cobrada", "expirada"].includes(a.status) ? "perdida" : acabou(a) ? "feita" : "marcada";
-    dias += `<button class="sd ${ymd === hoje ? "hoje" : ""} ${est}" ${a && document.getElementById ? `data-ir="${a.id}"` : "disabled"} title="${a ? esc(quando(a.inicio)) : "Sem aula"}">
-      <small>${DIAS_C[dowDe(ymd)]}</small><b>${+ymd.slice(8)}</b><span>${a ? sp(a.inicio).hm : "·"}</span></button>`;
+  const m0 = hoje.slice(0, 7) + "-01", ult = +somaDias(proxMes(hoje.slice(0, 7)) + "-01", -1).slice(8);
+  for (let i = 0; i < ult; i++) {
+    const ymd = somaDias(m0, i), aulas = (porData[ymd] || []).sort((x, y) => x.inicio.localeCompare(y.inicio)), a = aulas[0];
+    const ausente = (d.ausencias || []).some(f => ymd >= f.de && ymd <= f.ate);
+    const est = !a ? (ausente ? "ausente" : "") : ["falta", "cancelada_cobrada", "expirada"].includes(a.status) ? "perdida" : acabou(a) ? "feita" : "marcada";
+    dias += `<button class="sd ${ymd === hoje ? "hoje" : ""} ${est}" ${a && document.getElementById ? `data-ir="${a.id}"` : "disabled"} title="${a ? esc(quando(a.inicio)) : ausente ? "Teacher ausente" : "Sem aula"}">
+      <small>${DIAS_C[dowDe(ymd)]}</small><b>${+ymd.slice(8)}</b><span>${a ? sp(a.inicio).hm : ausente ? "ausente" : ""}</span></button>`;
   }
-  return `<div class="card semana-card"><div class="semana-tit"><b>Sua semana</b><span class="muted">${ymdCurto(somaDias(hoje, -3))} – ${ymdCurto(somaDias(hoje, 3))}</span></div>
-    <div class="semana-aluno">${dias}</div>
-    <div class="semana-leg"><span><i class="lg marcada"></i>aula marcada</span><span><i class="lg feita"></i>realizada</span><span><i class="lg perdida"></i>falta/cancelada</span></div></div>`;
+  return `<div class="card semana-card"><div class="semana-tit"><b>Dia a dia</b><span class="muted">arraste para o lado</span>
+      <span class="semana-nav"><button data-sem-nav="-1" aria-label="Semana anterior">‹</button><button data-sem-nav="1" aria-label="Próxima semana">›</button></span></div>
+    <div class="semana-aluno" id="faixa-dias">${dias}</div>
+    <div class="semana-leg"><span><i class="lg marcada"></i>aula marcada</span><span><i class="lg feita"></i>realizada</span><span><i class="lg perdida"></i>falta/cancelada</span>${(d.ausencias || []).length ? `<span><i class="lg ausente"></i>teacher ausente</span>` : ""}</div></div>`;
 }
 const ymdCurto = ymd => `${+ymd.slice(8)} ${MESES[+ymd.slice(5, 7) - 1]}`;
 function cardMarcar(d, mesAtual){
@@ -624,6 +638,11 @@ function desenharAluno(){
   $("#app").querySelectorAll("[data-mes]").forEach(b => b.onclick = () => { A.mes = b.dataset.mes; desenharAluno(); });
   $("#app").querySelectorAll("[data-reag]").forEach(b => b.onclick = () => abrirReagendar(b.dataset.reag));
   $("#app").querySelectorAll("[data-repor]").forEach(b => b.onclick = () => abrirReagendar(b.dataset.repor, true));
+  const fx = $("#faixa-dias");
+  if (fx) {
+    const h = fx.querySelector(".sd.hoje"); if (h) fx.scrollLeft = h.offsetLeft - fx.offsetLeft - (fx.clientWidth - h.offsetWidth) / 2;
+    $("#app").querySelectorAll("[data-sem-nav]").forEach(b => b.onclick = () => fx.scrollBy({left: +b.dataset.semNav * fx.clientWidth, behavior: "smooth"}));
+  }
   $("#app").querySelectorAll("[data-ir]").forEach(b => b.onclick = () => {
     const el = document.getElementById("aula-" + b.dataset.ir);
     if (el) { el.scrollIntoView({behavior: "smooth", block: "center"}); el.classList.add("pisca"); setTimeout(() => el.classList.remove("pisca"), 1600); }
@@ -646,8 +665,8 @@ function abaAulasAluno(d){
   const marcar = d.agenda_livre ? cardMarcar(d, mesAtual) : "";
   const semana = semanaAluno(d);
   const pag = pgA.aberto && !pgA.pago && !pgA.informado ? `<button class="faixa-pag" data-aba="pagamento"><span class="exclama">!</span><span><b>Período de pagamento aberto</b><br>Toque aqui para ver o valor e enviar o comprovante</span><span>›</span></button>` : "";
-  if (!d.aulas.length) return pag + cab + semana + marcar + repor + `<div class="card vazio"><b>Nenhuma aula este mês</b>Quando a teacher Jessy marcar suas aulas, elas aparecem aqui.</div>`;
-  return pag + cab + semana + marcar + repor + `<p class="sub" style="margin-top:12px">Toque em <b>Reagendar</b> se não puder ir. Faltando menos de 24h, só dá para cancelar. Os meses anteriores ficam na aba <b>Histórico</b>.</p>` +
+  if (!d.aulas.length) return pag + repor + cab + semana + marcar + `<div class="card vazio"><b>Nenhuma aula este mês</b>Quando a teacher Jessy marcar suas aulas, elas aparecem aqui.</div>`;
+  return pag + repor + cab + semana + marcar + `<p class="sub" style="margin-top:12px">Toque em <b>Reagendar</b> se não puder ir. Faltando menos de 24h, só dá para cancelar. Os meses anteriores ficam na aba <b>Histórico</b>.</p>` +
     d.aulas.map(a => {
       const p = sp(a.inicio);
       const outroMes = (p.ymd.slice(0, 7) !== mesAtual ? `<span class="tag rosa">já é de ${nomeMes(p.ymd.slice(0, 7)).toLowerCase()}</span>` : "") + tagOrigem(a);
@@ -1424,7 +1443,7 @@ function apiDemo(){
       gerar(); const al = alunoTok(p_token); const t = agora();
       const minhas = db.aulas.filter(a => a.aluno_id === al.id);
       const mp = mesPag(), pg = mp && pagDe(al.id, mp);
-      return {janela_dias: db.config.janela_dias, nome: al.nome, fuso: al.fuso, agenda_livre: !!al.agenda_livre, agora: new Date(t).toISOString(), whatsapp: db.config.whatsapp, prazo_repor_dias: db.config.prazo_repor_dias,
+      return {ausencias: db.ferias.map(f => ({de: f.de, ate: f.ate})), janela_dias: db.config.janela_dias, nome: al.nome, fuso: al.fuso, agenda_livre: !!al.agenda_livre, agora: new Date(t).toISOString(), whatsapp: db.config.whatsapp, prazo_repor_dias: db.config.prazo_repor_dias,
         plano: {valor: al.valor_mensal, aulas: al.aulas_por_mes},
         pagamento: mp ? {aberto: true, mes: mp, prazo: somaDias(proxMes(mp.slice(0, 7)) + "-01", 4), valor: pg.valor ?? al.valor_mensal, desconto: pg.desconto, motivo: pg.motivo, pago: pg.pago, informado: pg.informado, aulas: pg.aulas ?? al.aulas_por_mes, texto: db.config.texto_pagamento} : {aberto: false},
         a_repor: minhas.filter(a => a.status === "a_repor").sort((x, y) => x.inicio.localeCompare(y.inicio)).map(js),
