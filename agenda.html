@@ -376,7 +376,14 @@ function linkZap(num, texto){
   let n = String(num || "").replace(/\D/g, ""); if (!n) return null; if (n.length <= 11) n = "55" + n;
   return "https://wa.me/" + n + (texto ? "?text=" + encodeURIComponent(texto) : "");
 }
-function aberturaPagamento(mes){ // dia 30 (ou o último dia do mês, em fevereiro)
+let PERIODOS_PAG = [];               // datas escolhidas pela professora (por mês); sem registro = padrão
+function periodoPag(mes){
+  const m = mes.slice(0, 7), c = PERIODOS_PAG.find(x => String(x.mes).slice(0, 7) === m);
+  return c ? {abre: String(c.abre).slice(0, 10), fecha: String(c.fecha).slice(0, 10), mudou: true}
+           : {abre: aberturaPadrao(m + "-01"), fecha: somaDias(proxMes(m) + "-01", 4), mudou: false};
+}
+function aberturaPagamento(mes){ return periodoPag(mes).abre; }
+function aberturaPadrao(mes){ // dia 30 (ou o último dia do mês, em fevereiro)
   const ultimo = somaDias(proxMes(mes.slice(0, 7)) + "-01", -1);
   const d30 = mes.slice(0, 8) + "30";
   return d30 < ultimo ? d30 : ultimo;
@@ -596,7 +603,7 @@ function abaPagamentoAluno(d){
   if (pg.informado) return `<div class="card pagamento pago"><h2 class="titulo-secao">✓ Pagamento de ${mesNome} informado</h2>
     <p style="margin:0">Obrigada! A teacher vai conferir. <b>Não esqueça de enviar o comprovante pelo WhatsApp</b>, se ainda não enviou.</p>
     <div class="acoes">${botaoZap}</div></div>`;
-  const hojeAbre = hojeSP() === aberturaPagamento(pg.mes);
+  const hojeAbre = hojeSP() === (pg.abre ? String(pg.abre).slice(0, 10) : aberturaPagamento(pg.mes));
   const detalhe = pg.valor != null && Number(pg.desconto) > 0 ? `<div class="conta">
       <div><span>Valor do mês</span><span>${brl(pg.valor)}</span></div>
       <div><span>Desconto${pg.motivo ? ` (${esc(pg.motivo)})` : ""}</span><span>− ${brl(pg.desconto)}</span></div></div>` : "";
@@ -941,6 +948,7 @@ async function carregarProf(){
   const [de, ate] = faixa();
   try {
     P.dados = await API("prof_painel", {p_chave: P.chave, p_de: de, p_ate: ate});
+    PERIODOS_PAG = (P.dados.config && P.dados.config.periodos_pag) || [];
     if (P.aba === "historico" && P.alunoHist) P.hist = await API("prof_historico", {p_chave: P.chave, p_aluno: P.alunoHist});
     if (P.aba === "pagamentos") {
       if (!P.mesPag) P.mesPag = (P.dados.config.mes_pagamento || hojeSP()).slice(0, 7);
@@ -999,6 +1007,7 @@ function ligarProf(){
     const x = P.pags.find(p => p.aluno_id === b.dataset.pago);
     rodar("prof_pagamento_salvar", {p_aluno: x.aluno_id, p_mes: P.mesPag + "-01", p_valor: x.valor, p_desconto: x.desconto, p_motivo: x.motivo, p_pago: !x.pago, p_aulas: x.aulas}, x.pago ? "Marcado como pendente." : "Pagamento confirmado! 💰");
   });
+  const bp = $("[data-periodo]"); if (bp) bp.onclick = () => editarPeriodoPag(P.mesPag);
   const tp = $("#form-texto-pag"); if (tp) tp.onsubmit = e => { e.preventDefault(); rodar("prof_texto_pagamento", {p_texto: new FormData(tp).get("texto")}, "Texto salvo."); };
   app.querySelectorAll("[data-del-aula]").forEach(b => b.onclick = () => removerAula(b.dataset.delAula));
   app.querySelectorAll("select[data-sit]").forEach(sel => sel.onchange = () => { const a = acharAula(sel.dataset.sit); if (a) mudarSituacao(a, sel.value); });
@@ -1124,7 +1133,10 @@ function abaPagamentos(){
   const soma = f => lista.reduce((t, x) => { const b = x.valor != null ? Number(x.valor) : Number(x.valor_mensal || 0); const v = Math.max(b - Number(x.desconto || 0), 0); return t + (f(x) ? v : 0); }, 0);
   const aberto = P.dados.config.mes_pagamento && P.dados.config.mes_pagamento.slice(0, 7) === m;
   return `<div class="nav-semana"><button class="btn claro mini" data-mespag="-1">‹ Anterior</button><h2>Pagamentos de ${nomeMes(m)} ${m.slice(0, 4)}</h2><button class="btn claro mini" data-mespag="1">Próximo ›</button></div>
-    <p class="sub">${aberto ? "🟢 O aviso deste mês está aparecendo para os alunos agora." : `O aviso aparece no link dos alunos de ${ddmm(aberturaPagamento(m + "-01"))} até ${ddmm(somaDias(proxMes(m) + "-01", 4))}.`} O valor é o do mês inteiro, mesmo com aulas a repor.</p>
+    <div class="card" style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between">
+      <div><b>📅 Período de pagamento:</b> ${ddmm(periodoPag(m).abre)} até ${ddmm(periodoPag(m).fecha)}${periodoPag(m).mudou ? ` <span class="tag">escolhido por você</span>` : ` <span class="muted">(padrão)</span>`}
+        <br><span class="muted" style="font-size:13px">${aberto ? "🟢 O aviso deste mês está aparecendo para os alunos agora." : "O aviso aparece no link dos alunos nesses dias."} O valor é o do mês inteiro, mesmo com aulas a repor.</span></div>
+      <button class="btn mini contorno" data-periodo>✎ Mudar datas</button></div>
     <div class="resumo"><div class="numero"><b>${brl(soma(() => true))}</b><span>total do mês</span></div>
       <div class="numero"><b style="color:var(--verde)">${brl(soma(x => x.pago))}</b><span>recebido</span></div>
       <div class="numero"><b style="color:var(--rosa-escuro)">${brl(soma(x => !x.pago))}</b><span>falta receber</span></div></div>
@@ -1132,6 +1144,25 @@ function abaPagamentos(){
     <div class="card"><h2 class="titulo-secao">Como pagar</h2><p class="sub">Aparece no aviso de todos os alunos (ex.: sua chave Pix).</p>
       <form id="form-texto-pag"><label class="campo"><textarea name="texto" rows="3" maxlength="500" placeholder="Ex.: Pix: seuemail@email.com (Jessy Silva)">${esc(P.dados.config.texto_pagamento || "")}</textarea></label>
       <div class="rodape" style="margin-top:10px"><button class="btn">Salvar</button></div></form></div>`;
+}
+function editarPeriodoPag(m){
+  const p = periodoPag(m), padrao = {abre: aberturaPadrao(m + "-01"), fecha: somaDias(proxMes(m) + "-01", 4)};
+  abrirModal(`<h2>Período de pagamento · ${nomeMes(m)}</h2>
+    <p class="muted" style="margin-top:0">Escolha o primeiro e o último dia para os alunos pagarem as aulas de <b>${nomeMes(m).toLowerCase()}</b>. Nesses dias o aviso aparece no link deles (com o “!” vermelho) e eles recebem a notificação. Padrão: ${ddmm(padrao.abre)} até ${ddmm(padrao.fecha)}.</p>
+    <form id="f-periodo"><div class="campos">
+      <label class="campo">Começa em<input type="date" name="abre" required value="${p.abre}" min="${m}-01"></label>
+      <label class="campo">Termina em<input type="date" name="fecha" required value="${p.fecha}" min="${m}-01"></label></div>
+    <div class="rodape">${p.mudou ? `<button type="button" class="btn contorno" data-padrao>Voltar ao padrão</button>` : ""}<button type="button" class="btn contorno" data-fechar>Voltar</button><button class="btn">Salvar</button></div></form>`, md => {
+    md.querySelector("[data-fechar]").onclick = fecharModal;
+    const bpad = md.querySelector("[data-padrao]");
+    if (bpad) bpad.onclick = () => { fecharModal(); rodar("prof_periodo_pag", {p_mes: m + "-01", p_abre: null, p_fecha: null}, "Pronto! Voltou para o período padrão."); };
+    md.querySelector("#f-periodo").onsubmit = e => {
+      e.preventDefault(); const f = new FormData(e.target), abre = f.get("abre"), fecha = f.get("fecha");
+      if (fecha < abre) { toast("O último dia precisa ser depois do primeiro.", true); return; }
+      fecharModal();
+      rodar("prof_periodo_pag", {p_mes: m + "-01", p_abre: abre, p_fecha: fecha}, `Salvo! Pagamento de ${nomeMes(m).toLowerCase()}: ${ddmm(abre)} até ${ddmm(fecha)}.`);
+    };
+  });
 }
 function editarPagamento(alunoId){
   const x = P.pags.find(p => p.aluno_id === alunoId); if (!x) return;
@@ -1365,7 +1396,7 @@ function abaAjustes(){
     <div class="card"><h2 class="titulo-secao">Seu WhatsApp</h2><p class="sub">Aparece como botão para o aluno falar com você quando cancela em cima da hora.</p>
       <form id="form-zap" class="linha-form"><label class="campo">Número com DDD<input name="numero" inputmode="tel" placeholder="Ex.: 11 99999-8888" value="${esc(P.dados.config.whatsapp || "")}"></label><button class="btn">Salvar</button></form></div>
     <div class="card"><h2 class="titulo-secao">🔔 Notificações dos alunos</h2>
-      <p class="sub">Cada aluno ativa no próprio link (botão “Ativar notificações”). Eles recebem: lembrete antes da aula, mudanças que você fizer e avisos de pagamento (dia 30 e dia 04).</p>
+      <p class="sub">Cada aluno ativa no próprio link (botão “Ativar notificações”). Eles recebem: lembrete antes da aula, mudanças que você fizer e avisos de pagamento (quando o período abre e um dia antes de fechar).</p>
       <form id="form-lembrete" class="linha-form"><label class="campo" style="max-width:240px">Lembrete da aula (minutos antes)<input type="number" name="min" min="5" max="1440" step="5" value="${P.dados.config.lembrete_min ?? 60}"></label><button class="btn">Salvar</button></form>
       <form id="form-teste-notif" class="linha-form" style="margin-top:12px"><label class="campo" style="max-width:280px">Enviar um teste para<select name="aluno">${P.dados.alunos.filter(a => a.push > 0).map(a => `<option value="${a.id}">${esc(a.nome)}</option>`).join("") || `<option value="">ninguém ativou ainda</option>`}</select></label><button class="btn claro">Enviar teste</button></form>
       <p class="muted" style="margin:10px 0 0">${P.dados.alunos.filter(a => a.push > 0).length} aluno(s) com notificações ativadas.</p></div>
@@ -1512,7 +1543,10 @@ function apiDemo(){
   const erro = m => { throw new Error(m); };
   const hoje = hojeSP();
   const db = {config: {liberar_ao_sair: true, semanas_a_frente: 6, texto_pagamento: "Pix: teacherjessy@email.com"}, alunos: [], fixas: [], aulas: [], livres: [], hist: [], ferias: [], pags: {}};
-  const mesPag = () => { const h = hojeSP(), m0 = h.slice(0, 7) + "-01"; if (+h.slice(8) <= 5) { const d = new Date(m0 + "T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() - 1); return d.toISOString().slice(0, 10); } return h >= aberturaPagamento(m0) ? m0 : null; };
+  db.periodos = [];
+  const mesPag = () => { PERIODOS_PAG = db.periodos; const h = hojeSP(); let m = h.slice(0, 7) + "-01"; const cands = [];
+    for (let k = 0; k < 4; k++) { cands.unshift(m); const d = new Date(m + "T12:00:00Z"); d.setUTCMonth(d.getUTCMonth() - 1); m = d.toISOString().slice(0, 10); }
+    return cands.find(c => { const p = periodoPag(c); return h >= p.abre && h <= p.fecha; }) || null; };
   const pagDe = (aid, mes) => db.pags[aid + mes] || {valor: null, desconto: 0, motivo: null, pago: false, pago_em: null, aulas: null, informado: false, informado_em: null};
   const emFerias = ymd => db.ferias.some(f => ymd >= f.de && ymd <= f.ate);
   db.lfixos = []; db.lfeitos = new Set(); db.config.whatsapp = "11999998888";
@@ -1581,7 +1615,7 @@ function apiDemo(){
       const mp = mesPag(), pg = mp && pagDe(al.id, mp);
       return {novidades: 0, ausencias: db.ferias.map(f => ({de: f.de, ate: f.ate})), janela_dias: db.config.janela_dias, nome: al.nome, fuso: al.fuso, agenda_livre: !!al.agenda_livre, agora: new Date(t).toISOString(), whatsapp: db.config.whatsapp, prazo_repor_dias: db.config.prazo_repor_dias,
         plano: {valor: al.valor_mensal, aulas: al.aulas_por_mes},
-        pagamento: mp ? {aberto: true, mes: mp, prazo: somaDias(proxMes(mp.slice(0, 7)) + "-01", 4), valor: pg.valor ?? al.valor_mensal, desconto: pg.desconto, motivo: pg.motivo, pago: pg.pago, informado: pg.informado, aulas: pg.aulas ?? al.aulas_por_mes, texto: db.config.texto_pagamento} : {aberto: false},
+        pagamento: mp ? {aberto: true, mes: mp, abre: periodoPag(mp).abre, prazo: periodoPag(mp).fecha, valor: pg.valor ?? al.valor_mensal, desconto: pg.desconto, motivo: pg.motivo, pago: pg.pago, informado: pg.informado, aulas: pg.aulas ?? al.aulas_por_mes, texto: db.config.texto_pagamento} : {aberto: false},
         a_repor: minhas.filter(a => a.status === "a_repor").sort((x, y) => x.inicio.localeCompare(y.inicio)).map(js),
         aulas: minhas.filter(a => a.status !== "removida" && a.status !== "a_repor" && (sp(a.inicio).ymd.slice(0, 7) === hojeSP().slice(0, 7) || (a.status === "agendada" && Date.parse(a.inicio) > t && Date.parse(a.inicio) < t + 3 * H24))).sort((x, y) => x.inicio.localeCompare(y.inicio)).map(js),
         passadas: minhas.filter(a => a.status !== "removida" && a.status !== "a_repor" && sp(a.inicio).ymd.slice(0, 7) < hojeSP().slice(0, 7)).sort((x, y) => y.inicio.localeCompare(x.inicio)).map(js),
@@ -1635,7 +1669,7 @@ function apiDemo(){
     },
     prof_painel({p_chave, p_de, p_ate}){
       prof(p_chave); gerar();
-      return {agora: new Date(agora()).toISOString(), config: {...db.config, mes_pagamento: mesPag()}, livres_fixos: db.lfixos.map(x => ({...x})), ferias: [...db.ferias].sort((x, y) => x.de.localeCompare(y.de)),
+      return {agora: new Date(agora()).toISOString(), config: {...db.config, mes_pagamento: mesPag(), periodos_pag: db.periodos.map(x => ({...x}))}, livres_fixos: db.lfixos.map(x => ({...x})), ferias: [...db.ferias].sort((x, y) => x.de.localeCompare(y.de)),
         pendentes: db.aulas.filter(a => a.status === "a_repor").sort((x, y) => x.inicio.localeCompare(y.inicio)).map(js),
         alunos: [...db.alunos].sort((x, y) => (y.ativo - x.ativo) || x.nome.localeCompare(y.nome)).map(a => ({...a,
           fixas: db.fixas.filter(f => f.aluno_id === a.id).sort((x, y) => ((x.dia_semana + 6) % 7) - ((y.dia_semana + 6) % 7) || x.hora.localeCompare(y.hora)).map(f => ({id: f.id, dia_semana: f.dia_semana, hora: f.hora, duracao_min: f.duracao_min}))})),
@@ -1697,6 +1731,10 @@ function apiDemo(){
     prof_avisos({p_chave, p_ligado}){ prof(p_chave); db.config.avisos_mudancas = p_ligado !== false; return {ok: true}; },
     prof_janela({p_chave, p_dias}){ prof(p_chave); db.config.janela_dias = Math.max(Math.min(p_dias || 30, 365), 1); return {ok: true}; },
     prof_whatsapp({p_chave, p_numero}){ prof(p_chave); db.config.whatsapp = String(p_numero || "").replace(/\D/g, "") || null; return {ok: true}; },
+    prof_periodo_pag({p_chave, p_mes, p_abre, p_fecha}){ prof(p_chave); const m = p_mes.slice(0, 7) + "-01";
+      db.periodos = db.periodos.filter(x => x.mes !== m);
+      if (p_abre && p_fecha) { if (p_fecha < p_abre) erro("O último dia precisa ser depois do primeiro."); db.periodos.push({mes: m, abre: p_abre, fecha: p_fecha}); }
+      PERIODOS_PAG = db.periodos; return {ok: true}; },
     prof_texto_pagamento({p_chave, p_texto}){ prof(p_chave); db.config.texto_pagamento = (p_texto || "").trim() || null; return {ok: true}; },
     prof_aluno_novo_link({p_chave, p_id}){ prof(p_chave); const a = db.alunos.find(x => x.id === p_id); a.token = uid(); return {token: a.token}; },
     prof_aluno_excluir({p_chave, p_id}){ prof(p_chave); for (const k of ["alunos"]) db[k] = db[k].filter(x => x.id !== p_id);
