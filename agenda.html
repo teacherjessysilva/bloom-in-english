@@ -267,6 +267,16 @@ label.campo{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weigh
 .card.aula.pisca{box-shadow:0 0 0 4px var(--rosa-forte);transition:box-shadow .3s}
 .repor-aluno{margin:0 0 12px;border:3px solid var(--vermelho);background:linear-gradient(135deg,#fff,var(--vermelho-claro));box-shadow:0 6px 24px rgba(201,81,109,.22)}
 .repor-aluno .titulo-secao{color:var(--vermelho);display:flex;align-items:center;gap:10px}
+.notif-box{margin-top:12px;border:2px solid var(--azul-claro)}
+.notif-box:empty{display:none}
+.bolha{display:inline-grid;place-items:center;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:var(--vermelho);color:#fff;font-size:11px;font-weight:800;line-height:1}
+.aba.ativa .bolha{background:#fff;color:var(--vermelho)}
+.novo-item{background:var(--vermelho-claro);border-radius:12px;padding-left:10px!important;padding-right:10px!important}
+.barra-avisos{background:var(--branco);border-radius:14px;padding:10px 14px;margin:-6px 0 14px;box-shadow:var(--sombra);font-size:14px}
+.barra-avisos.off{background:var(--amarelo-claro);border:2px solid var(--amarelo)}
+.barra-avisos .interruptor input{width:40px;height:22px}
+.barra-avisos .interruptor input::after{width:16px;height:16px}
+.barra-avisos .interruptor input:checked::after{left:21px}
 .app-box{position:relative;margin-top:12px;border:2px dashed var(--rosa)}
 .app-x{position:absolute;top:8px;right:8px}
 .ico-share{display:inline-block;border:1.5px solid currentColor;border-radius:4px;padding:0 3px;font-size:11px}
@@ -462,6 +472,50 @@ function prepararApp(nomeApp){
   let l = document.querySelector("link[rel=manifest]");
   if (!l) { l = document.createElement("link"); l.rel = "manifest"; document.head.appendChild(l); }
   l.href = URL.createObjectURL(new Blob([JSON.stringify(man)], {type: "application/manifest+json"}));
+}
+/* ---------- notificações ---------- */
+const temPush = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+function chaveB64(s){ s = s.replace(/-/g, "+").replace(/_/g, "/"); while (s.length % 4) s += "="; const t = atob(s); return Uint8Array.from(t, c => c.charCodeAt(0)); }
+async function registroSW(){ return navigator.serviceWorker.register("sw-agenda.js"); }
+async function atualizarNotif(){
+  const box = $("#notif-box"); if (!box) return;
+  if (!A.dados || !A.dados.vapid) { box.remove(); return; }
+  if (!temPush()) {
+    if (ehIOS() && !ehApp()) box.innerHTML = `<b>🔔 Avisos no celular</b><p class="muted" style="margin:4px 0 0">No iPhone, para receber avisos das aulas, primeiro coloque a agenda na tela inicial e abra por lá.</p>`;
+    else box.remove();
+    return;
+  }
+  if (Notification.permission === "denied") {
+    box.innerHTML = `<b>🔕 Notificações bloqueadas</b><p class="muted" style="margin:4px 0 0">Para receber os avisos, libere as notificações deste site/app nas configurações do celular.</p>`; return;
+  }
+  let reg, sub;
+  try { reg = await registroSW(); sub = await reg.pushManager.getSubscription(); } catch { box.remove(); return; }
+  if (sub) {
+    const j = sub.toJSON();
+    API("aluno_push_salvar", {p_token: A.token, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_url: location.href}).catch(() => {});
+    box.innerHTML = `<div style="display:flex;align-items:center;gap:10px"><span style="font-size:22px">🔔</span><div style="flex:1"><b>Notificações ativadas</b><br><span class="muted">Você recebe lembrete da aula, mudanças da teacher e avisos de pagamento.</span></div>
+      <button class="btn mini contorno" data-desativar>Desativar</button></div>`;
+    box.querySelector("[data-desativar]").onclick = async () => {
+      try { await API("aluno_push_remover", {p_token: A.token, p_endpoint: j.endpoint}); await sub.unsubscribe(); toast("Notificações desativadas."); } catch (e) { toast(e.message, true); }
+      atualizarNotif();
+    };
+    return;
+  }
+  box.innerHTML = `<b>🔔 Receba avisos no celular</b><p class="muted" style="margin:4px 0 10px">Lembrete antes da aula, mudanças feitas pela teacher e aviso de pagamento.</p>
+    <button class="btn mini rosa" data-ativar-notif>Ativar notificações</button>`;
+  box.querySelector("[data-ativar-notif]").onclick = async ev => {
+    ev.target.disabled = true; ev.target.textContent = "Ativando…";
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") { toast("Sem permissão, não dá para mandar os avisos.", true); atualizarNotif(); return; }
+      const r = await registroSW(); await navigator.serviceWorker.ready;
+      const s2 = await r.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: chaveB64(A.dados.vapid)});
+      const j = s2.toJSON();
+      await API("aluno_push_salvar", {p_token: A.token, p_endpoint: j.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_url: location.href});
+      toast("Notificações ativadas! 🔔");
+    } catch (e) { toast("Não foi possível ativar: " + (e.message || e), true); }
+    atualizarNotif();
+  };
 }
 function cardInstalar(quem){
   if (ehApp() || ler("bloom_sem_aviso_app") === "1") return "";
@@ -674,10 +728,19 @@ function desenharAluno(){
     <nav class="abas">
       <button class="aba ${A.aba === "aulas" ? "ativa" : ""}" data-aba="aulas"><i class="ia">📅</i> Aulas</button>
       <button class="aba ${A.aba === "pagamento" ? "ativa" : ""} ${pagPend ? "alerta" : ""}" data-aba="pagamento"><i class="ia">💰</i> Pagamento${pagPend ? ` <span class="exclama">!</span>` : ""}</button>
-      <button class="aba ${A.aba === "historico" ? "ativa" : ""}" data-aba="historico"><i class="ia">🗂️</i> Histórico</button>
+      <button class="aba ${A.aba === "historico" ? "ativa" : ""}" data-aba="historico"><i class="ia">🗂️</i> Histórico${d.novidades > 0 ? ` <span class="bolha">${d.novidades}</span>` : ""}</button>
       <button class="aba ${A.aba === "regras" ? "ativa" : ""}" data-aba="regras"><i class="ia">📌</i> Regras</button>
     </nav>${corpo}`;
-  $("#app").querySelectorAll("[data-aba]").forEach(b => b.onclick = () => { A.aba = b.dataset.aba; desenharAluno(); });
+  $("#app").querySelectorAll("[data-aba]").forEach(b => b.onclick = () => {
+    const saindoDoHistorico = A.aba === "historico" && b.dataset.aba !== "historico";
+    A.aba = b.dataset.aba;
+    if (saindoDoHistorico && A.dados.novidades > 0) {           // viu as novidades: o número some
+      A.dados.novidades = 0; A.dados.historico.forEach(h => h.novo = false);
+      API("aluno_marcar_visto", {p_token: A.token}).catch(() => {});
+    }
+    desenharAluno();
+  });
+  atualizarBadge();
   const sf = $("#sel-fuso"); if (sf) sf.onchange = async () => {
     const tz = sf.value; usarFuso(tz); desenharAluno();
     try { await API("aluno_definir_fuso", {p_token: A.token, p_fuso: tz}); A.dados.fuso = tz; toast(`Pronto! Horários de ${nomeFuso(tz)}. 🌍`); }
@@ -697,6 +760,7 @@ function desenharAluno(){
   });
   $("#app").querySelectorAll("[data-marcar]").forEach(b => b.onclick = abrirMarcar);
   ligarInstalar($("#app"));
+  atualizarNotif();
   $("#app").querySelectorAll("[data-paguei]").forEach(b => b.onclick = informarPagamento);
   $("#app").querySelectorAll("[data-canc]").forEach(b => b.onclick = () => abrirCancelar(b.dataset.canc));
 }
@@ -714,8 +778,8 @@ function abaAulasAluno(d){
   const marcar = d.agenda_livre ? cardMarcar(d, mesAtual) : "";
   const semana = semanaAluno(d);
   const pag = pgA.aberto && !pgA.pago && !pgA.informado ? `<button class="faixa-pag" data-aba="pagamento"><span class="exclama">!</span><span><b>Período de pagamento aberto</b><br>Toque aqui para ver o valor e enviar o comprovante</span><span>›</span></button>` : "";
-  if (!d.aulas.length) return pag + repor + cab + semana + marcar + cardInstalar("aluno") + `<div class="card vazio"><b>Nenhuma aula este mês</b>Quando a teacher Jessy marcar suas aulas, elas aparecem aqui.</div>`;
-  return pag + repor + cab + semana + marcar + cardInstalar("aluno") + `<p class="sub" style="margin-top:12px">Toque em <b>Reagendar</b> se não puder ir. Faltando menos de 24h, só dá para cancelar. Os meses anteriores ficam na aba <b>Histórico</b>.</p>` +
+  if (!d.aulas.length) return pag + repor + cab + semana + marcar + cardInstalar("aluno") + `<div class="card notif-box" id="notif-box"></div>` + `<div class="card vazio"><b>Nenhuma aula este mês</b>Quando a teacher Jessy marcar suas aulas, elas aparecem aqui.</div>`;
+  return pag + repor + cab + semana + marcar + cardInstalar("aluno") + `<div class="card notif-box" id="notif-box"></div>` + `<p class="sub" style="margin-top:12px">Toque em <b>Reagendar</b> se não puder ir. Faltando menos de 24h, só dá para cancelar. Os meses anteriores ficam na aba <b>Histórico</b>.</p>` +
     d.aulas.map(a => {
       const p = sp(a.inicio);
       const outroMes = (p.ymd.slice(0, 7) !== mesAtual ? `<span class="tag rosa">já é de ${nomeMes(p.ymd.slice(0, 7)).toLowerCase()}</span>` : "") + tagOrigem(a);
@@ -788,6 +852,12 @@ function textoAcao(h, quem){
 }
 function nomeStatus(s){ return ({agendada: "agendada", cancelada_cobrada: "cancelada (cobrada)", cancelada_prof: "desmarcada (sem cobrança)", a_repor: "a repor", falta: "faltou (conta como realizada)", expirada: "não reposta (conta como realizada)"})[s] || s; }
 
+function atualizarBadge(){
+  const d = A.dados || {}, pg = d.pagamento || {};
+  const total = (d.novidades || 0) + (pg.aberto && !pg.pago && !pg.informado ? 1 : 0);
+  try { if (navigator.setAppBadge) (total > 0 ? navigator.setAppBadge(total) : navigator.clearAppBadge()).catch(() => {}); } catch {}
+  document.title = (total > 0 ? `(${total}) ` : "") + "Minhas aulas · Bloom in English";
+}
 function abaHistAluno(d){
   const g = {}; for (const a of d.passadas) (g[sp(a.inicio).ymd.slice(0, 7)] ||= []).push(a);
   const meses = Object.keys(g).sort().reverse();
@@ -795,9 +865,10 @@ function abaHistAluno(d){
       <div class="resumo-mes"><span><b>${r.dadas}</b> aulas realizadas</span>${r.canceladas ? `<span><b>${r.canceladas}</b> falta(s)/cancelamento(s) em cima da hora</span>` : ""}</div>
       <ul class="lista">${g[m].map(a => `<li><span class="quando">${esc(quandoCurto(a.inicio))}</span><span class="fim">${rotuloStatus(a, "aluno")}</span></li>`).join("")}</ul></div>`; }).join("")
     : `<div class="card vazio"><b>Ainda não há meses anteriores</b>Quando o mês acabar, as aulas dele aparecem aqui.</div>`;
-  const acoes = d.historico.length ? `<ul class="lista">${d.historico.map(h => `<li><span>${textoAcao(h, "aluno")}<br><span class="muted">em ${esc(quandoCurto(h.em))}</span></span></li>`).join("")}</ul>`
+  const acoes = d.historico.length ? `<ul class="lista">${d.historico.map(h => `<li class="${h.novo ? "novo-item" : ""}"><span>${h.novo ? `<span class="tag vermelho" style="margin:0 6px 0 0">novo</span>` : ""}${textoAcao(h, "aluno")}<br><span class="muted">em ${esc(quandoCurto(h.em))}</span></span></li>`).join("")}</ul>`
     : `<div class="vazio">Nenhuma mudança ainda.</div>`;
-  return `${aulas}<div class="card"><h2 class="titulo-secao">Mudanças</h2>${acoes}</div>`;
+  const mud = `<div class="card ${d.novidades > 0 ? "repor-aluno" : ""}" style="${d.novidades > 0 ? "margin-top:0" : ""}"><h2 class="titulo-secao">${d.novidades > 0 ? `<span class="exclama">${d.novidades}</span> ` : ""}Mudanças</h2>${acoes}</div>`;
+  return d.novidades > 0 ? mud + aulas : aulas + mud;
 }
 function abaRegras(){
   return `<div class="card regras">
@@ -898,12 +969,16 @@ function desenharProf(){
   if (P.aba === "ajustes") corpo = abaAjustes();
   if (P.aba === "ferias") corpo = abaFerias();
   if (P.aba === "pagamentos") corpo = abaPagamentos();
+  const avisos = P.dados.config.avisos_mudancas !== false;
   $("#app").innerHTML = topo("Painel da professora", "Bloom in English · agenda") +
+    `<div class="barra-avisos ${avisos ? "" : "off"}"><label class="interruptor"><input type="checkbox" id="sw-avisos" ${avisos ? "checked" : ""}>
+      <span><b>${avisos ? "🔔 Avisar alunos das mudanças" : "🔕 Avisos desligados"}</b> <span class="muted">${avisos ? "· as mudanças que você fizer notificam o aluno" : "· o que você mudar agora NÃO será avisado aos alunos. Religue quando terminar."}</span></span></label></div>` +
     `<nav class="abas">${abas.map(([k, t]) => `<button class="aba ${P.aba === k ? "ativa" : ""}" data-aba="${k}">${t}${k === "hoje" && rec ? ` <span class="bolinha">${rec}</span>` : ""}</button>`).join("")}</nav>` + corpo;
   ligarProf();
 }
 function ligarProf(){
   const app = $("#app");
+  const sw = $("#sw-avisos"); if (sw) sw.onchange = () => rodar("prof_avisos", {p_ligado: sw.checked}, sw.checked ? "Avisos religados 🔔" : "Avisos desligados 🔕 — lembre de religar.");
   app.querySelectorAll("[data-aba]").forEach(b => b.onclick = () => { P.aba = b.dataset.aba; carregarProf(); });
   app.querySelectorAll("[data-aula]").forEach(b => b.onclick = () => editarAula(b.dataset.aula));
   app.querySelectorAll("[data-livre]").forEach(b => b.onclick = () => removerLivre(b.dataset.livre));
@@ -937,6 +1012,9 @@ function ligarProf(){
   const flf = $("#form-livre-fixo"); if (flf) flf.onsubmit = e => { e.preventDefault(); const f = new FormData(flf);
     rodar("prof_livre_fixo_add", {p_dia: +f.get("dia"), p_hora: f.get("hora"), p_dur: +f.get("dur"), p_aluno: f.get("para") || null}, "Horário livre fixo criado! 🌸"); };
   ligarInstalar(app);
+  const flm = $("#form-lembrete"); if (flm) flm.onsubmit = e => { e.preventDefault(); rodar("prof_lembrete", {p_min: +new FormData(flm).get("min") || 60}, "Lembrete salvo."); };
+  const ftn = $("#form-teste-notif"); if (ftn) ftn.onsubmit = async e => { e.preventDefault(); const id = new FormData(ftn).get("aluno"); if (!id) return toast("Nenhum aluno ativou as notificações ainda.", true);
+    try { const r = await API("prof_push_teste", {p_chave: P.chave, p_aluno: id}); toast(`Teste enviado para ${r.aparelhos} aparelho(s). Chega em até 1 minuto.`); } catch (err) { toast(err.message, true); } };
   const fjn = $("#form-janela"); if (fjn) fjn.onsubmit = e => { e.preventDefault(); rodar("prof_janela", {p_dias: +new FormData(fjn).get("dias") || 30}, "Salvo! Os alunos já podem marcar dentro desse período."); };
   const fpz = $("#form-prazo"); if (fpz) fpz.onsubmit = e => { e.preventDefault(); rodar("prof_prazo_repor", {p_dias: +new FormData(fpz).get("dias") || 0}, "Prazo salvo."); };
   const fz = $("#form-zap"); if (fz) fz.onsubmit = e => { e.preventDefault(); rodar("prof_whatsapp", {p_numero: new FormData(fz).get("numero")}, "WhatsApp salvo."); };
@@ -1243,6 +1321,7 @@ function abaAlunos(){
       ${a.ativo ? "" : `<span class="tag">pausado</span>`}<button class="btn mini claro" data-editar-aluno="${a.id}">Editar</button></div>
     <div class="muted" style="margin-top:6px">💰 ${a.valor_mensal != null ? `${brl(a.valor_mensal)} por mês` : "valor mensal não definido"}${a.aulas_por_mes ? ` · ${a.aulas_por_mes} aulas/mês` : ""}</div>
     ${a.agenda_livre ? `<div style="margin-top:6px"><span class="tag rosa">🗓️ Agenda livre · marca as próprias aulas</span></div>` : ""}
+    ${a.push > 0 ? `<div style="margin-top:4px"><span class="tag verde">🔔 notificações ativas</span></div>` : ""}
     ${a.fuso && a.fuso !== "America/Sao_Paulo" ? `<div class="muted" style="margin-top:4px">🌍 Vê os horários de ${esc(nomeFuso(a.fuso))}</div>` : ""}
     ${a.observacao ? `<div class="muted" style="margin-top:4px">📝 ${esc(a.observacao)}</div>` : ""}
     <div class="link-box"><input readonly value="${esc(linkAluno(a.token))}" aria-label="Link do aluno"><button class="btn mini" data-copiar="${esc(a.token)}">Copiar</button><button class="btn mini rosa" data-zap="${a.id}" title="Enviar pelo WhatsApp">WhatsApp</button></div>
@@ -1285,6 +1364,11 @@ function abaAjustes(){
       <form id="form-prazo" class="linha-form"><label class="campo" style="max-width:200px">Dias<input type="number" name="dias" min="0" max="365" value="${P.dados.config.prazo_repor_dias ?? 30}"></label><button class="btn">Salvar</button></form></div>
     <div class="card"><h2 class="titulo-secao">Seu WhatsApp</h2><p class="sub">Aparece como botão para o aluno falar com você quando cancela em cima da hora.</p>
       <form id="form-zap" class="linha-form"><label class="campo">Número com DDD<input name="numero" inputmode="tel" placeholder="Ex.: 11 99999-8888" value="${esc(P.dados.config.whatsapp || "")}"></label><button class="btn">Salvar</button></form></div>
+    <div class="card"><h2 class="titulo-secao">🔔 Notificações dos alunos</h2>
+      <p class="sub">Cada aluno ativa no próprio link (botão “Ativar notificações”). Eles recebem: lembrete antes da aula, mudanças que você fizer e avisos de pagamento (dia 30 e dia 04).</p>
+      <form id="form-lembrete" class="linha-form"><label class="campo" style="max-width:240px">Lembrete da aula (minutos antes)<input type="number" name="min" min="5" max="1440" step="5" value="${P.dados.config.lembrete_min ?? 60}"></label><button class="btn">Salvar</button></form>
+      <form id="form-teste-notif" class="linha-form" style="margin-top:12px"><label class="campo" style="max-width:280px">Enviar um teste para<select name="aluno">${P.dados.alunos.filter(a => a.push > 0).map(a => `<option value="${a.id}">${esc(a.nome)}</option>`).join("") || `<option value="">ninguém ativou ainda</option>`}</select></label><button class="btn claro">Enviar teste</button></form>
+      <p class="muted" style="margin:10px 0 0">${P.dados.alunos.filter(a => a.push > 0).length} aluno(s) com notificações ativadas.</p></div>
     ${cardInstalar("prof")}
     <div class="card"><h2 class="titulo-secao">Seu link</h2><p class="muted" style="margin:0">Este painel abre com a sua chave secreta, que está no endereço da página. <b>Não compartilhe esse link</b> — salve nos favoritos. Os alunos recebem só os links deles (aba Alunos).</p></div>`;
 }
@@ -1495,7 +1579,7 @@ function apiDemo(){
       gerar(); const al = alunoTok(p_token); const t = agora();
       const minhas = db.aulas.filter(a => a.aluno_id === al.id);
       const mp = mesPag(), pg = mp && pagDe(al.id, mp);
-      return {ausencias: db.ferias.map(f => ({de: f.de, ate: f.ate})), janela_dias: db.config.janela_dias, nome: al.nome, fuso: al.fuso, agenda_livre: !!al.agenda_livre, agora: new Date(t).toISOString(), whatsapp: db.config.whatsapp, prazo_repor_dias: db.config.prazo_repor_dias,
+      return {novidades: 0, ausencias: db.ferias.map(f => ({de: f.de, ate: f.ate})), janela_dias: db.config.janela_dias, nome: al.nome, fuso: al.fuso, agenda_livre: !!al.agenda_livre, agora: new Date(t).toISOString(), whatsapp: db.config.whatsapp, prazo_repor_dias: db.config.prazo_repor_dias,
         plano: {valor: al.valor_mensal, aulas: al.aulas_por_mes},
         pagamento: mp ? {aberto: true, mes: mp, prazo: somaDias(proxMes(mp.slice(0, 7)) + "-01", 4), valor: pg.valor ?? al.valor_mensal, desconto: pg.desconto, motivo: pg.motivo, pago: pg.pago, informado: pg.informado, aulas: pg.aulas ?? al.aulas_por_mes, texto: db.config.texto_pagamento} : {aberto: false},
         a_repor: minhas.filter(a => a.status === "a_repor").sort((x, y) => x.inicio.localeCompare(y.inicio)).map(js),
@@ -1610,6 +1694,7 @@ function apiDemo(){
     prof_aluno_livre({p_chave, p_id, p_livre}){ prof(p_chave); const a = db.alunos.find(x => x.id === p_id); if (a) a.agenda_livre = !!p_livre; return {ok: true}; },
     aluno_definir_fuso({p_token, p_fuso}){ const al = alunoTok(p_token); al.fuso = p_fuso; return {ok: true}; },
     prof_aluno_fuso({p_chave, p_id, p_fuso}){ prof(p_chave); const a = db.alunos.find(x => x.id === p_id); if (a) a.fuso = p_fuso; return {ok: true}; },
+    prof_avisos({p_chave, p_ligado}){ prof(p_chave); db.config.avisos_mudancas = p_ligado !== false; return {ok: true}; },
     prof_janela({p_chave, p_dias}){ prof(p_chave); db.config.janela_dias = Math.max(Math.min(p_dias || 30, 365), 1); return {ok: true}; },
     prof_whatsapp({p_chave, p_numero}){ prof(p_chave); db.config.whatsapp = String(p_numero || "").replace(/\D/g, "") || null; return {ok: true}; },
     prof_texto_pagamento({p_chave, p_texto}){ prof(p_chave); db.config.texto_pagamento = (p_texto || "").trim() || null; return {ok: true}; },
