@@ -201,6 +201,10 @@ label.campo{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weigh
 .item.aula-p.cob{background:var(--vermelho-claro);color:var(--vermelho);text-decoration:line-through}
 .item.aula-p.prof{background:var(--cinza-claro);color:var(--cinza);text-decoration:line-through}
 .item.aula-p.repor{background:var(--amarelo-claro);color:#8a6312;border:2px dashed var(--amarelo)}
+.item.exp-p{background:#efe4fb;color:#5b3a8c;border:2px solid #d8c3f2}
+.item.ocupado-p{background:repeating-linear-gradient(135deg,#f3f0f2 0 6px,#ebe6ea 6px 12px);color:#7d7280;cursor:default}
+.tipo-aus{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+[hidden]{display:none!important}
 .pagamento{border:2px solid var(--rosa);background:linear-gradient(135deg,#fff,var(--rosa-claro));margin-bottom:12px}
 .pagamento.alerta{border-color:var(--vermelho);background:linear-gradient(135deg,#fff,var(--vermelho-claro))}
 .pagamento.alerta .titulo-secao{color:var(--vermelho);display:flex;align-items:center;gap:10px}
@@ -1100,6 +1104,10 @@ function ligarProf(){
   app.querySelectorAll("[data-livre]").forEach(b => b.onclick = () => removerLivre(b.dataset.livre));
   app.querySelectorAll("[data-nova-aula]").forEach(b => b.onclick = () => editarAula(null, b.dataset.novaAula));
   app.querySelectorAll("[data-novo-livre]").forEach(b => b.onclick = () => novoLivreModal(b.dataset.novoLivre));
+  app.querySelectorAll("[data-nova-exp]").forEach(b => b.onclick = () => experimentalModal(null, b.dataset.novaExp));
+  app.querySelectorAll("[data-exp]").forEach(b => b.onclick = () => experimentalModal(b.dataset.exp));
+  app.querySelectorAll("[data-tipo-aus]").forEach(r => r.onchange = () => { const so = $("#form-ferias [data-tipo-aus]:checked").value === "horas";
+    $("#form-ferias").querySelectorAll(".so-periodo").forEach(x => x.hidden = so); $("#form-ferias").querySelectorAll(".so-horas").forEach(x => x.hidden = !so); });
   app.querySelectorAll("[data-sem]").forEach(b => b.onclick = () => {
     const v = b.dataset.sem; P.semana = v === "hoje" ? inicioSemana(hojeSP()) : somaDias(P.semana, +v); carregarProf();
   });
@@ -1166,14 +1174,27 @@ function itemAula(a){
   const extra = a.status === "a_repor" ? "a repor" : [a.reposicao ? "reposição" : "", a.reagendamentos ? `↻${a.reagendamentos}` : "", a.fixa ? "fixa" : "avulsa"].filter(Boolean).join(" · ");
   return `<button class="item aula-p ${cls}" data-aula="${a.id}"><span class="h">${sp(a.inicio).hm}</span> <span class="mini">${a.duracao_min}min · ${extra}</span><span class="n">${esc(nomeAluno(a.aluno_id))}</span>${horaAluno(a) ? `<span class="mini">🌍 ${esc(horaAluno(a))}</span>` : ""}</button>`;
 }
+function itemExp(e){
+  return `<button class="item exp-p" data-exp="${e.id}" title="Aula experimental · clique para editar"><span class="h">${sp(e.inicio).hm}</span> <span class="mini">${e.duracao_min}min · experimental</span><span class="n">✨ ${esc(e.nome)}</span></button>`;
+}
+function itemOcupado(f){
+  return `<div class="item ocupado-p" title="Você marcou que não pode nesse horário"><span class="h">${f.hora_de}–${f.hora_ate}</span><span class="n">🚫 Indisponível</span></div>`;
+}
+// ausências de algumas horas e aulas experimentais de um dia (painel)
+const ocupadosDoDia = ymd => (P.dados.ferias || []).filter(f => f.hora_de && f.de === ymd);
+const expsDoDia = ymd => (P.dados.experimentais || []).filter(e => sp(e.inicio).ymd === ymd);
 function itemLivre(l){
   return `<button class="item livre-p" data-livre="${l.id}" title="Clique para remover"><span class="h">${sp(l.inicio).hm}</span> <span class="mini">livre · ${l.duracao_min}min</span>${l.so_alunos && l.so_alunos.length ? `<span class="n" style="font-size:11px">só ${esc(l.so_alunos.map(nomeAluno).join(", "))}</span>` : ""}</button>`;
 }
 
 function abaHoje(){
   const h = hojeSP(), d = P.dados, deHoje = x => sp(x.inicio).ymd === h;
-  const itens = [...d.aulas.filter(deHoje).map(a => ({t: "a", x: a})), ...d.livres.filter(deHoje).map(l => ({t: "l", x: l}))].sort((p, q) => Date.parse(p.x.inicio) - Date.parse(q.x.inicio));
-  const linha = itens.length ? `<ul class="lista linha-tempo">${itens.map(({t, x}) => t === "a" ? `
+  const itens = [...d.aulas.filter(deHoje).map(a => ({t: "a", x: a, k: sp(a.inicio).hm})), ...d.livres.filter(deHoje).map(l => ({t: "l", x: l, k: sp(l.inicio).hm})),
+                 ...expsDoDia(h).map(e => ({t: "e", x: e, k: sp(e.inicio).hm})), ...ocupadosDoDia(h).map(f => ({t: "o", x: f, k: f.hora_de}))].sort((p, q) => p.k.localeCompare(q.k));
+  const linha = itens.length ? `<ul class="lista linha-tempo">${itens.map(({t, x}) => t === "e" ? `
+      <li><span class="hora-grande" style="color:#6b45a3">${sp(x.inicio).hm}</span><span style="flex:1;min-width:0"><b>✨ ${esc(x.nome)}</b> <span class="muted">· aula experimental · ${x.duracao_min} min</span>${x.obs ? `<br><span class="tag">📝 ${esc(x.obs)}</span>` : ""}</span>
+        <span class="fim"><button class="btn mini claro" data-exp="${x.id}">Editar</button></span></li>` : t === "o" ? `
+      <li><span class="hora-grande" style="color:var(--cinza)">${x.hora_de}</span><span class="muted" style="flex:1">🚫 Indisponível até ${x.hora_ate}</span></li>` : t === "a" ? `
       <li><span class="hora-grande">${sp(x.inicio).hm}</span><span style="flex:1;min-width:0"><b>${esc(nomeAluno(x.aluno_id))}</b>${horaAluno(x) ? ` <span class="muted">· 🌍 ${esc(horaAluno(x))}</span>` : ""}<br>
         <span class="tags">${rotuloStatus(x, "prof")}${x.reposicao ? `<span class="tag verde">reposição</span>` : ""}${tagOrigem(x)}${x.reagendamentos ? `<span class="tag amarelo">reagendada ${x.reagendamentos}×</span>` : ""}${x.observacao ? `<span class="tag">📝 ${esc(x.observacao)}</span>` : ""}</span></span>
         <span class="fim"><button class="btn mini claro" data-aula="${x.id}">Editar</button></span></li>` : `
@@ -1184,7 +1205,7 @@ function abaHoje(){
     : `<div class="vazio">Nenhuma mudança dos alunos nos últimos 7 dias.</div>`;
   return `<div class="grade-hoje">
     <div class="card"><h2 class="titulo-secao">${DIAS[dowDe(h)]}, ${ddmm(h)}</h2>${linha}
-      <div class="acoes"><button class="btn mini" data-nova-aula="${h}">+ Aula</button><button class="btn mini rosa" data-novo-livre="${h}">+ Horário livre</button></div>${cardRecentes()}</div>
+      <div class="acoes"><button class="btn mini" data-nova-aula="${h}">+ Aula</button><button class="btn mini rosa" data-novo-livre="${h}">+ Horário livre</button><button class="btn mini contorno" data-nova-exp="${h}">✨ + Aula experimental</button></div>${cardRecentes()}</div>
     <div><div class="card"><h2 class="titulo-secao">Mudanças dos alunos</h2><p class="sub">Últimos 7 dias</p>${rec}</div>${cardPendentes()}</div></div>`;
 }
 
@@ -1200,25 +1221,34 @@ function cardPendentes(){
 function abaFerias(){
   const h = hojeSP(), f = P.dados.ferias || [];
   return `<div class="card"><h2 class="titulo-secao">Vou me ausentar</h2>
-    <p class="sub">Escolha um dia só ou um período (férias). Todas as aulas desses dias, inclusive as fixas, viram <b>“a repor”</b>: não são cobradas como falta, não gastam os reagendamentos do aluno, e ele escolhe um horário livre seu para repor (no mesmo mês ou no seguinte). Os horários livres desses dias são fechados.</p>
-    <form id="form-ferias" class="linha-form">
-      <label class="campo">De<input type="date" name="de" value="${h}" min="${h}" required></label>
-      <label class="campo">Até (inclusive)<input type="date" name="ate" value="${h}" min="${h}" required></label>
-      <button class="btn rosa">🏖️ Marcar ausência</button></form>
-    <p class="muted" style="margin:10px 0 0">Para um dia só, coloque a mesma data em “De” e “Até”.</p>
+    <p class="sub">Escolha um dia, um período (férias) ou só algumas horas de um dia (ex.: uma consulta). As aulas nesse tempo, inclusive as fixas, viram <b>“a repor”</b>: não são cobradas como falta, não gastam os reagendamentos do aluno, e ele escolhe um horário livre seu para repor.</p>
+    <form id="form-ferias">
+      <div class="tipo-aus quem-chips">
+        <label class="chip-q"><input type="radio" name="tipo" value="dias" data-tipo-aus checked><span>Dia inteiro ou período</span></label>
+        <label class="chip-q"><input type="radio" name="tipo" value="horas" data-tipo-aus><span>Só algumas horas de um dia</span></label></div>
+      <div class="linha-form">
+        <label class="campo"><span class="so-periodo">De</span><span class="so-horas" hidden>Dia</span><input type="date" name="de" value="${h}" min="${h}" required></label>
+        <label class="campo so-periodo">Até (inclusive)<input type="date" name="ate" value="${h}" min="${h}"></label>
+        <label class="campo so-horas" hidden>Das<input type="time" name="hora_de" value="14:00"></label>
+        <label class="campo so-horas" hidden>Até as<input type="time" name="hora_ate" value="16:00"></label>
+        <button class="btn rosa">🏖️ Marcar ausência</button></div></form>
+    <p class="muted" style="margin:10px 0 0">Para um dia só, coloque a mesma data em “De” e “Até”. Com “só algumas horas”, os seus horários livres fixos somem só nesse intervalo desse dia; nos outros dias continuam iguais, e se você desfizer eles voltam.</p>
     <div class="caixa-aviso" style="margin-top:14px">💡 Depois de marcar, abra horários livres na aba <b>Horários livres</b> para os alunos terem onde repor.</div></div>
     <div class="card"><h2 class="titulo-secao">Ausências marcadas</h2>
-    ${f.length ? `<ul class="lista">${f.map(x => `<li><span class="quando">${x.de === x.ate ? `${DIAS[dowDe(x.de)]}, ${ddmm(x.de)}` : `${ddmm(x.de)} a ${ddmm(x.ate)}`}</span><span class="fim"><button class="btn mini contorno" data-del-ferias="${x.id}">Desfazer</button></span></li>`).join("")}</ul>`
+    ${f.length ? `<ul class="lista">${f.map(x => `<li><span class="quando">${x.hora_de ? `${DIAS[dowDe(x.de)]}, ${ddmm(x.de)} · ${x.hora_de} às ${x.hora_ate}` : x.de === x.ate ? `${DIAS[dowDe(x.de)]}, ${ddmm(x.de)}` : `${ddmm(x.de)} a ${ddmm(x.ate)}`}</span><span class="fim"><button class="btn mini contorno" data-del-ferias="${x.id}">Desfazer</button></span></li>`).join("")}</ul>`
       : `<div class="vazio">Nenhuma ausência marcada.</div>`}</div>${cardPendentes()}`;
 }
 async function salvarFerias(e){
-  e.preventDefault(); const f = new FormData(e.target);
-  if (f.get("ate") < f.get("de")) { toast("A data final é antes da inicial.", true); return; }
-  const periodo = f.get("de") === f.get("ate") ? `<b>${DIAS[dowDe(f.get("de"))]}, ${ddmm(f.get("de"))}</b>` : `de <b>${ddmm(f.get("de"))}</b> a <b>${ddmm(f.get("ate"))}</b>`;
+  e.preventDefault(); const f = new FormData(e.target), horas = f.get("tipo") === "horas";
+  const ate = horas ? f.get("de") : (f.get("ate") || f.get("de"));
+  if (!horas && ate < f.get("de")) { toast("A data final é antes da inicial.", true); return; }
+  if (horas && !(f.get("hora_ate") > f.get("hora_de"))) { toast("O horário final precisa ser depois do inicial.", true); return; }
+  const periodo = horas ? `<b>${DIAS[dowDe(f.get("de"))]}, ${ddmm(f.get("de"))}</b>, das <b>${f.get("hora_de")}</b> às <b>${f.get("hora_ate")}</b>`
+    : f.get("de") === ate ? `<b>${DIAS[dowDe(f.get("de"))]}, ${ddmm(f.get("de"))}</b>` : `de <b>${ddmm(f.get("de"))}</b> a <b>${ddmm(ate)}</b>`;
   const ok = await perguntar({titulo: "Marcar ausência?", ok: "Marcar",
-    texto: `<p>Você não vai dar aula ${periodo}. As aulas desses dias vão para “Aulas para repor” no link de cada aluno.</p>`});
+    texto: `<p>Você não vai dar aula ${periodo}. As aulas ${horas ? "nesse horário" : "desses dias"} vão para “Aulas para repor” no link de cada aluno${horas ? ", e os horários livres desse intervalo ficam escondidos" : ""}.</p>`});
   if (!ok) return;
-  const r = await rodar("prof_ferias_add", {p_de: f.get("de"), p_ate: f.get("ate")});
+  const r = await rodar("prof_ferias_add", {p_de: f.get("de"), p_ate: ate, p_hora_de: horas ? f.get("hora_de") : null, p_hora_ate: horas ? f.get("hora_ate") : null});
   if (r) toast(r.aulas === 1 ? "Pronto! 1 aula ficou para repor." : `Pronto! ${r.aulas} aulas ficaram para repor.`);
 }
 async function delFerias(id){
@@ -1424,15 +1454,16 @@ function abaSemana(){
   let cols = "";
   for (let i = 0; i < 7; i++) {
     const ymd = somaDias(P.semana, i);
-    const itens = [...(ga[ymd] || []).map(a => ({t: "a", x: a})), ...(gl[ymd] || []).map(l => ({t: "l", x: l}))].sort((p, q) => Date.parse(p.x.inicio) - Date.parse(q.x.inicio));
+    const itens = [...(ga[ymd] || []).map(a => ({t: "a", x: a, k: sp(a.inicio).hm})), ...(gl[ymd] || []).map(l => ({t: "l", x: l, k: sp(l.inicio).hm})),
+                   ...expsDoDia(ymd).map(e => ({t: "e", x: e, k: sp(e.inicio).hm})), ...ocupadosDoDia(ymd).map(f => ({t: "o", x: f, k: f.hora_de}))].sort((p, q) => p.k.localeCompare(q.k));
     cols += `<div class="coluna ${ymd === h ? "hoje" : ""}"><div class="coluna-cab"><b>${DIAS_C[dowDe(ymd)]}</b><span>${ddmm(ymd)}</span></div>
-      ${itens.map(({t, x}) => t === "a" ? itemAula(x) : itemLivre(x)).join("")}
-      <button class="add-dia" data-nova-aula="${ymd}">+ aula</button><button class="add-dia" data-novo-livre="${ymd}">+ livre</button></div>`;
+      ${itens.map(({t, x}) => t === "a" ? itemAula(x) : t === "e" ? itemExp(x) : t === "o" ? itemOcupado(x) : itemLivre(x)).join("")}
+      <button class="add-dia" data-nova-aula="${ymd}">+ aula</button><button class="add-dia" data-novo-livre="${ymd}">+ livre</button><button class="add-dia" data-nova-exp="${ymd}">+ experimental</button></div>`;
   }
   return `<div class="nav-semana"><button class="btn claro mini" data-sem="-7">‹ Anterior</button>
     <h2>${ddmm(P.semana)} a ${ddmm(fimSem)}</h2>
     <button class="btn claro mini" data-sem="hoje">Esta semana</button><button class="btn claro mini" data-sem="7">Próxima ›</button></div>
-    <p class="sub">Azul = aula (clique para editar) · tracejado rosa = horário livre (clique para remover) · ↻ = vezes que o aluno reagendou</p>
+    <p class="sub">Azul = aula (clique para editar) · tracejado rosa = horário livre (clique para remover) · lilás = aula experimental · listrado = você não pode · ↻ = vezes que o aluno reagendou</p>
     <div class="semana">${cols}</div>`;
 }
 
@@ -1589,6 +1620,30 @@ async function removerLivre(id){
   const ok = await perguntar({titulo: "Remover horário livre?", ok: "Remover", texto: `<p><b>${esc(quando(l.inicio))}</b> deixa de aparecer para os alunos.</p>`});
   if (ok) rodar("prof_livre_del", {p_id: id}, "Horário removido.");
 }
+function experimentalModal(id, ymd){
+  const e = id ? (P.dados.experimentais || []).find(x => x.id === id) : null;
+  const dia = e ? sp(e.inicio).ymd : ymd, hora = e ? sp(e.inicio).hm : "09:00";
+  abrirModal(`<h2>✨ ${e ? "Aula experimental" : "Nova aula experimental"}</h2>
+    <p class="muted" style="margin-top:0">Fica só na sua agenda. Nesse horário os alunos não veem horário livre.</p>
+    <form id="f-exp"><div class="campos">
+      <label class="campo" style="grid-column:1/-1">Nome da pessoa<input name="nome" required maxlength="80" value="${esc(e ? e.nome : "")}" placeholder="Ex.: Maria"></label>
+      <label class="campo">Dia<input type="date" name="data" value="${dia}" required></label>
+      <label class="campo">Hora<input type="time" name="hora" value="${hora}" required></label>
+      <label class="campo">Duração (min)<input type="number" name="dur" min="5" max="300" step="5" value="${e ? e.duracao_min : 30}" list="duracoes" required></label>
+      <label class="campo" style="grid-column:1/-1">Anotação (opcional)<input name="obs" maxlength="200" value="${esc(e && e.obs || "")}" placeholder="Ex.: veio pelo Instagram, quer inglês para viagem"></label></div>
+    <div class="rodape">${e ? `<button type="button" class="btn contorno" data-del style="margin-right:auto;color:var(--vermelho)">Excluir</button>` : ""}<button type="button" class="btn contorno" data-fechar>Voltar</button><button class="btn">Salvar</button></div></form>`, m => {
+    m.querySelector("[data-fechar]").onclick = fecharModal;
+    const del = m.querySelector("[data-del]");
+    if (del) del.onclick = async () => {
+      const ok = await perguntar({titulo: "Excluir aula experimental?", ok: "Excluir", texto: `<p>A aula experimental de <b>${esc(e.nome)}</b> sai da sua agenda.</p>`});
+      if (ok) { fecharModal(); rodar("prof_experimental_del", {p_id: e.id}, "Aula experimental excluída."); }
+    };
+    m.querySelector("#f-exp").onsubmit = ev => {
+      ev.preventDefault(); const f = new FormData(ev.target); fecharModal();
+      rodar("prof_experimental_salvar", {p_id: e ? e.id : null, p_nome: f.get("nome"), p_data: f.get("data"), p_hora: f.get("hora"), p_dur: +f.get("dur"), p_obs: f.get("obs")}, "Aula experimental salva! ✨");
+    };
+  });
+}
 function novoLivreModal(ymd){
   abrirModal(`<h2>Novo horário livre</h2><p class="muted" style="margin-top:0">${esc(nomeDia(ymd))}, ${ddmm(ymd)}</p>
     <form id="f-livre"><div class="campos"><input type="hidden" name="data" value="${ymd}">
@@ -1710,7 +1765,12 @@ function apiDemo(){
   const syncGrupo = (aid, mes) => { const ms = membrosJs(aid, mes); if (!ms.length) return; const old = pagDe(aid, mes);
     db.pags[aid + mes] = {...old, pago: ms.every(m => m.pago), informado: ms.every(m => m.pago || m.informado)}; };
   const pagDe = (aid, mes) => db.pags[aid + mes] || {valor: null, desconto: 0, motivo: null, pago: false, pago_em: null, aulas: null, informado: false, informado_em: null};
-  const emFerias = ymd => db.ferias.some(f => ymd >= f.de && ymd <= f.ate);
+  const emFerias = ymd => db.ferias.some(f => !f.hora_de && ymd >= f.de && ymd <= f.ate);
+  db.exps = [];
+  const sobrepoe = (i1, d1, i2, d2) => Date.parse(i1) < Date.parse(i2) + d2 * 60000 && Date.parse(i2) < Date.parse(i1) + d1 * 60000;
+  const bloqueado = (ini, dur) => db.ferias.some(f => f.hora_de && sobrepoe(ini, dur, ts(f.de, f.hora_de), (Date.parse(ts(f.de, f.hora_ate)) - Date.parse(ts(f.de, f.hora_de))) / 60000))
+    || db.exps.some(e => sobrepoe(ini, dur, e.inicio, e.duracao_min));
+  const naAusencia = (ini, dur) => emFerias(sp(ini).ymd) || db.ferias.some(f => f.hora_de && sobrepoe(ini, dur, ts(f.de, f.hora_de), (Date.parse(ts(f.de, f.hora_ate)) - Date.parse(ts(f.de, f.hora_de))) / 60000));
   db.lfixos = []; db.lfeitos = new Set(); db.config.whatsapp = "11999998888";
   const novoAluno = (nome, valor = null, aulas = null) => { const a = {id: uid(), nome, token: uid(), ativo: true, observacao: null, valor_mensal: valor, aulas_por_mes: aulas, fuso: "America/Sao_Paulo"}; db.alunos.push(a); return a; };
   db.config.prazo_repor_dias = 30; db.config.janela_dias = 30;
@@ -1729,7 +1789,7 @@ function apiDemo(){
         if (db.aulas.some(a => a.fixa_id === f.id && a.data_original === ymd)) continue;
         if (Date.parse(ini) <= agora() && db.aulas.some(a => a.aluno_id === f.aluno_id && sp(a.inicio).ymd === ymd)) continue;
         if (al.aulas_por_mes && db.aulas.filter(a => a.aluno_id === f.aluno_id && a.data_original && a.data_original.slice(0, 7) === ymd.slice(0, 7)).length >= al.aulas_por_mes) continue;
-        db.aulas.push({id: uid(), aluno_id: f.aluno_id, inicio: ini, duracao_min: f.duracao_min, status: emFerias(ymd) && Date.parse(ini) > agora() ? "a_repor" : "agendada", reagendamentos: 0, fixa_id: f.id, data_original: ymd, observacao: null, reposicao: false});
+        db.aulas.push({id: uid(), aluno_id: f.aluno_id, inicio: ini, duracao_min: f.duracao_min, status: naAusencia(ini, f.duracao_min) && Date.parse(ini) > agora() ? "a_repor" : "agendada", reagendamentos: 0, fixa_id: f.id, data_original: ymd, observacao: null, reposicao: false});
       }
     }
     const limite2 = proxMes(proxMes(hojeSP().slice(0, 7))) + "-01";
@@ -1750,7 +1810,7 @@ function apiDemo(){
   const hist = (aluno_id, aula_id, acao, de, para, por, detalhe) => db.hist.unshift({aluno_id, aula_id, acao, de, para, por, detalhe, em: new Date(agora()).toISOString()});
   const prof = c => c === "demo" || erro("Chave da professora inválida.");
   const alunoTok = t => db.alunos.find(a => a.token === t && a.ativo) || erro("Este link não é válido. Fale com a teacher Jessy.");
-  const ocupado = ini => db.aulas.some(a => a.status === "agendada" && a.inicio === ini);
+  const ocupado = ini => db.aulas.some(a => a.status === "agendada" && a.inicio === ini) || bloqueado(ini, (db.livres.find(l => l.inicio === ini) || {duracao_min: 50}).duracao_min);
   const addLivre = (ini, dur) => { if (!db.livres.some(l => l.inicio === ini)) { db.livres.push({id: uid(), inicio: ini, duracao_min: dur}); return true; } return false; };
   const noIntervalo = (iso, de, ate) => { const y = sp(iso).ymd; return y >= de && y <= ate; };
 
@@ -1779,7 +1839,7 @@ function apiDemo(){
       gerar(); const al = alunoTok(p_token); const t = agora();
       const minhas = db.aulas.filter(a => a.aluno_id === al.id);
       const mp = mesPag(), pg = mp && pagDe(al.id, mp);
-      return {membros: membrosJs(al.id, null), novidades: 0, ausencias: db.ferias.map(f => ({de: f.de, ate: f.ate})), janela_dias: db.config.janela_dias, nome: al.nome, fuso: al.fuso, agenda_livre: !!al.agenda_livre, agora: new Date(t).toISOString(), whatsapp: db.config.whatsapp, prazo_repor_dias: db.config.prazo_repor_dias,
+      return {membros: membrosJs(al.id, null), novidades: 0, ausencias: db.ferias.filter(f => !f.hora_de).map(f => ({de: f.de, ate: f.ate})), janela_dias: db.config.janela_dias, nome: al.nome, fuso: al.fuso, agenda_livre: !!al.agenda_livre, agora: new Date(t).toISOString(), whatsapp: db.config.whatsapp, prazo_repor_dias: db.config.prazo_repor_dias,
         plano: {valor: al.valor_mensal, aulas: al.aulas_por_mes},
         pagamento: mp ? {aberto: true, mes: mp, abre: periodoPag(mp).abre, prazo: periodoPag(mp).fecha, valor: pg.valor ?? al.valor_mensal, desconto: pg.desconto, motivo: pg.motivo, pago: pg.pago, informado: pg.informado, membros: membrosJs(al.id, mp), aulas: pg.aulas ?? al.aulas_por_mes, texto: db.config.texto_pagamento} : {aberto: false},
         a_repor: minhas.filter(a => a.status === "a_repor").sort((x, y) => x.inicio.localeCompare(y.inicio)).map(js),
@@ -1812,18 +1872,27 @@ function apiDemo(){
       db.livres = db.livres.filter(x => x !== l); hist(al.id, a.id, "repos", antigo, l.inicio, "aluno", a.motivo_repor === "bonus" ? "Aula bônus marcada" : a.motivo_repor === "manual" ? "Reposição marcada" : "Reposição de aula");
       return {ok: true};
     },
-    prof_ferias_add({p_chave, p_de, p_ate}){
-      prof(p_chave); db.ferias.push({id: uid(), de: p_de, ate: p_ate}); gerar(); let n = 0;
-      for (const a of db.aulas) { const y = sp(a.inicio).ymd; if (a.status === "agendada" && y >= p_de && y <= p_ate && Date.parse(a.inicio) > agora()) { a.status = "a_repor"; a.motivo_repor = "ausencia"; n++; hist(a.aluno_id, a.id, "ferias", a.inicio, null, "professora"); } }
-      db.livres = db.livres.filter(l => { const y = sp(l.inicio).ymd; return y < p_de || y > p_ate; });
+    prof_ferias_add({p_chave, p_de, p_ate, p_hora_de, p_hora_ate}){
+      prof(p_chave); const f = {id: uid(), de: p_de, ate: p_hora_de ? p_de : p_ate, hora_de: p_hora_de || null, hora_ate: p_hora_de ? p_hora_ate : null};
+      if (f.hora_de && !(f.hora_ate > f.hora_de)) erro("O horário final precisa ser depois do inicial.");
+      db.ferias.push(f); gerar(); let n = 0;
+      const dentro = a => f.hora_de ? sobrepoe(a.inicio, a.duracao_min, ts(f.de, f.hora_de), (Date.parse(ts(f.de, f.hora_ate)) - Date.parse(ts(f.de, f.hora_de))) / 60000) : (sp(a.inicio).ymd >= f.de && sp(a.inicio).ymd <= f.ate);
+      for (const a of db.aulas) if (a.status === "agendada" && dentro(a) && Date.parse(a.inicio) > agora()) { a.status = "a_repor"; a.motivo_repor = "ausencia"; n++; hist(a.aluno_id, a.id, "ferias", a.inicio, null, "professora"); }
+      if (!f.hora_de) db.livres = db.livres.filter(l => { const y = sp(l.inicio).ymd; return y < f.de || y > f.ate; });
       return {aulas: n};
     },
     prof_ferias_del({p_chave, p_id}){
       prof(p_chave); const f = db.ferias.find(x => x.id === p_id); db.ferias = db.ferias.filter(x => x.id !== p_id); let n = 0;
-      if (f) for (const a of db.aulas) { const y = sp(a.inicio).ymd; if (a.status === "a_repor" && (a.motivo_repor || "ausencia") === "ausencia" && y >= f.de && y <= f.ate && !emFerias(y)) { a.status = "agendada"; a.motivo_repor = null; n++; } }
-      for (const k of [...db.lfeitos]) { const y = k.slice(-10); if (f && y >= f.de && y <= f.ate) db.lfeitos.delete(k); } gerar();
+      const dentro = a => f.hora_de ? sobrepoe(a.inicio, a.duracao_min, ts(f.de, f.hora_de), (Date.parse(ts(f.de, f.hora_ate)) - Date.parse(ts(f.de, f.hora_de))) / 60000) : (sp(a.inicio).ymd >= f.de && sp(a.inicio).ymd <= f.ate);
+      if (f) for (const a of db.aulas) { if (a.status === "a_repor" && (a.motivo_repor || "ausencia") === "ausencia" && dentro(a) && !naAusencia(a.inicio, a.duracao_min)) { a.status = "agendada"; a.motivo_repor = null; n++; } }
+      if (f && !f.hora_de) for (const k of [...db.lfeitos]) { const y = k.slice(-10); if (y >= f.de && y <= f.ate) db.lfeitos.delete(k); } gerar();
       return {aulas: n};
     },
+    prof_experimental_salvar({p_chave, p_id, p_nome, p_data, p_hora, p_dur, p_obs}){ prof(p_chave);
+      if (!(p_nome || "").trim()) erro("Coloque o nome da pessoa.");
+      const e = {id: p_id || uid(), nome: p_nome.trim(), inicio: ts(p_data, p_hora), duracao_min: p_dur || 30, obs: (p_obs || "").trim() || null};
+      db.exps = db.exps.filter(x => x.id !== e.id).concat(e); return {ok: true}; },
+    prof_experimental_del({p_chave, p_id}){ prof(p_chave); db.exps = db.exps.filter(x => x.id !== p_id); return {ok: true}; },
     aluno_cancelar({p_token, p_aula}){
       const al = alunoTok(p_token);
       const a = db.aulas.find(x => x.id === p_aula && x.aluno_id === al.id && x.status === "agendada") || erro("Aula não encontrada.");
@@ -1842,7 +1911,8 @@ function apiDemo(){
           fixas: db.fixas.filter(f => f.aluno_id === a.id).sort((x, y) => ((x.dia_semana + 6) % 7) - ((y.dia_semana + 6) % 7) || x.hora.localeCompare(y.hora)).map(f => ({id: f.id, dia_semana: f.dia_semana, hora: f.hora, duracao_min: f.duracao_min}))})),
         recentes: db.hist.filter(h => h.por === "aluno" && Date.parse(h.em) > agora() - 7 * H24).slice(0, 20).map(h => ({...h, nome: (db.alunos.find(a => a.id === h.aluno_id) || {}).nome, status_aula: (db.aulas.find(a => a.id === h.aula_id) || {}).status})),
         aulas: db.aulas.filter(a => a.status !== "removida" && noIntervalo(a.inicio, p_de, p_ate)).sort((x, y) => x.inicio.localeCompare(y.inicio)).map(js),
-        livres: db.livres.filter(l => noIntervalo(l.inicio, p_de, p_ate)).sort((x, y) => x.inicio.localeCompare(y.inicio))};
+        livres: db.livres.filter(l => noIntervalo(l.inicio, p_de, p_ate) && !bloqueado(l.inicio, l.duracao_min)).sort((x, y) => x.inicio.localeCompare(y.inicio)),
+        experimentais: db.exps.map(e => ({...e})).sort((x, y) => x.inicio.localeCompare(y.inicio))};
     },
     prof_historico({p_chave, p_aluno}){
       prof(p_chave); const t = agora(); const as = db.aulas.filter(a => a.aluno_id === p_aluno);
