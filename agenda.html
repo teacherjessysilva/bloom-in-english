@@ -700,13 +700,9 @@ async function informarPagamento(membro){
 }
 function semanaAluno(d){
   const hoje = hojeSP(), porData = {};
-  const movidas = {};   // aula fixa que saiu do dia dela: fica um "fantasma" clarinho no dia original
-  const foraIds = new Set((d.movidas_fora || []).filter(x => !d.aulas.some(y => y.id === x.id)).map(x => x.id));
-  for (const a of [...(d.passadas || []), ...d.aulas, ...(d.movidas_fora || []).filter(x => foraIds.has(x.id))]) {
-    if (["cancelada_prof", "removida", "a_repor"].includes(a.status)) continue;
-    if (!foraIds.has(a.id)) (porData[sp(a.inicio).ymd] ||= []).push(a);
-    if (a.data_original && !a.reposicao && !a.motivo_repor && sp(a.inicio).ymd !== a.data_original) (movidas[a.data_original] ||= []).push(a);
-  }
+  const movidas = {};   // aula que o aluno reagendou: fica um "fantasma" clarinho no dia de antes
+  for (const a of [...(d.passadas || []), ...d.aulas]) if (!["cancelada_prof", "removida", "a_repor"].includes(a.status)) (porData[sp(a.inicio).ymd] ||= []).push(a);
+  for (const g of movidasDoMes(d)) (movidas[g.ymd] ||= []).push(g);
   let dias = "";
   // semanas inteiras, de segunda a domingo, cobrindo o mês todo
   const m0 = hoje.slice(0, 7) + "-01", fim = somaDias(proxMes(hoje.slice(0, 7)) + "-01", -1);
@@ -716,10 +712,10 @@ function semanaAluno(d){
     const mv = !a && (movidas[ymd] || [])[0];
     const ausente = (d.ausencias || []).some(f => ymd >= f.de && ymd <= f.ate);
     const est = a ? (["falta", "cancelada_cobrada", "expirada"].includes(a.status) ? "perdida" : acabou(a) ? "feita" : "marcada") : mv ? "movida" : ausente ? "ausente" : "";
-    const alvo = a || (mv && !foraIds.has(mv.id) ? mv : null);
-    const dica = a ? quando(a.inicio) : mv ? `Reagendada para ${quando(mv.inicio)}` : ausente ? "Teacher ausente" : "Sem aula";
+    const alvo = a || (mv && !mv.fora ? mv.alvo : null);
+    const dica = a ? quando(a.inicio) : mv ? `Reagendada para ${quando(mv.alvo.inicio)}` : ausente ? "Teacher ausente" : "Sem aula";
     dias += `<button class="sd ${ymd === hoje ? "hoje" : ""} ${est} ${dowDe(ymd) === 1 ? "seg" : ""} ${ymd.slice(0, 7) !== m0.slice(0, 7) ? "fora" : ""}" ${alvo ? `data-ir="${alvo.id}"` : "disabled"} title="${esc(dica)}">
-      <small>${DIAS_C[dowDe(ymd)]}</small><b>${+ymd.slice(8)}</b><span>${a ? sp(a.inicio).hm : mv ? `→ ${ddmm(sp(mv.inicio).ymd)}` : ausente ? "ausente" : ""}</span></button>`;
+      <small>${DIAS_C[dowDe(ymd)]}</small><b>${+ymd.slice(8)}</b><span>${a ? sp(a.inicio).hm : mv ? `→ ${ddmm(sp(mv.alvo.inicio).ymd)}` : ausente ? "ausente" : ""}</span></button>`;
   }
   return `<div class="card semana-card"><div class="semana-tit"><b>Dia a dia</b><span class="muted">arraste para o lado</span>
       <span class="semana-nav"><button data-sem-nav="-1" aria-label="Semana anterior">‹</button><button data-sem-nav="1" aria-label="Próxima semana">›</button></span></div>
@@ -882,8 +878,8 @@ function abaAulasAluno(d){
       const p = sp(a.inicio);
       if (a.fantasma) return `<div class="card aula feita movida ${a.fora ? "fora" : ""}" ${a.fora ? "" : `data-ir="${a.alvo.id}" role="button" tabindex="0"`}>
         <div class="aula-data"><span class="dsem">${DIAS_C[p.dow]}</span><span class="dnum">${p.d}</span><span class="dmes">${MESES[p.m]}</span></div>
-        <div class="aula-info"><div class="aula-hora">${a.hora ? `${a.hora} – ${fimHora(a.inicio, a.alvo.duracao_min)}` : "Aula fixa"}</div>
-          <div class="tags"><span class="tag">↻ Aula fixa reagendada para <b>${esc(quando(a.alvo.inicio))}</b></span></div></div></div>`;
+        <div class="aula-info"><div class="aula-hora">${a.hora} – ${fimHora(a.inicio, a.alvo.duracao_min)}</div>
+          <div class="tags"><span class="tag">↻ ${a.alvo.fixa ? "Aula fixa reagendada" : "Aula reagendada"} para <b>${esc(quando(a.alvo.inicio))}</b></span></div></div></div>`;
       const outroMes = (p.ymd.slice(0, 7) !== mesAtual ? `<span class="tag rosa">já é de ${nomeMes(p.ymd.slice(0, 7)).toLowerCase()}</span>` : "") + tagOrigem(a);
       if (acabou(a)) return `<div class="card aula feita" id="aula-${a.id}">
         <div class="aula-data"><span class="dsem">${DIAS_C[p.dow]}</span><span class="dnum">${p.d}</span><span class="dmes">${MESES[p.m]}</span></div>
@@ -919,19 +915,21 @@ function abaAulasAluno(d){
 }
 
 // aulas fixas que saíram do dia delas continuam na lista, clarinhas, no lugar de origem
-function listaComMovidas(d){
-  const itens = [...d.aulas], mes = hojeSP().slice(0, 7), fora = new Set((d.movidas_fora || []).map(a => a.id));
-  for (const a of [...d.aulas, ...(d.movidas_fora || []).filter(x => !d.aulas.some(y => y.id === x.id))]) {
-    if (!a.fixa || !a.data_original || a.data_original.slice(0, 7) !== mes || !a.data_original || a.reposicao || a.motivo_repor || ["cancelada_prof", "removida", "a_repor"].includes(a.status)) continue;
-    if (sp(a.inicio).ymd === a.data_original) continue;
-    // hora original: a mesma das outras aulas fixas desse dia da semana que ficaram no lugar
-    const irma = d.aulas.find(x => x.fixa && x.data_original && x.data_original !== a.data_original && sp(x.inicio).ymd === x.data_original && dowDe(x.data_original) === dowDe(a.data_original));
-    const dias = irma ? Math.round((Date.parse(a.data_original + "T12:00:00Z") - Date.parse(irma.data_original + "T12:00:00Z")) / H24) : 0;
-    const inicio = irma ? new Date(Date.parse(irma.inicio) + dias * H24).toISOString() : a.data_original + "T15:00:00.000Z";
-    const hora = irma ? sp(inicio).hm : "";
-    itens.push({fantasma: true, alvo: a, hora, inicio, fora: fora.has(a.id) && !d.aulas.some(y => y.id === a.id)});
+// aulas que o aluno reagendou continuam na lista, clarinhas, no dia e horário de antes
+function movidasDoMes(d){
+  const mes = hojeSP().slice(0, 7), vistas = new Set(), lista = [];
+  for (const a of [...d.aulas, ...(d.movidas_fora || [])]) {
+    if (vistas.has(a.id)) continue; vistas.add(a.id);
+    if (!a.reagendada_de || ["cancelada_prof", "removida", "a_repor"].includes(a.status)) continue;
+    const antes = sp(a.reagendada_de);
+    if (antes.ymd.slice(0, 7) !== mes || antes.ymd === sp(a.inicio).ymd) continue;
+    lista.push({fantasma: true, alvo: a, inicio: new Date(Date.parse(a.reagendada_de)).toISOString(), hora: antes.hm, ymd: antes.ymd,
+                fora: !d.aulas.some(y => y.id === a.id)});
   }
-  return itens.sort((x, y) => x.inicio.localeCompare(y.inicio));
+  return lista;
+}
+function listaComMovidas(d){
+  return [...d.aulas, ...movidasDoMes(d)].sort((x, y) => x.inicio.localeCompare(y.inicio));
 }
 function rotuloStatus(a, quem){
   if (a.status === "a_repor") return `<span class="tag amarelo">A repor${quem === "prof" ? "" : " · escolha um horário"}</span>`;
@@ -1746,7 +1744,8 @@ function apiDemo(){
       && x.inicio === ts(x.data_original, (db.fixas.find(f => f.id === x.fixa_id) || {}).hora || "")));
     gerar();
   };
-  const js = a => ({repor_ate: a.status === "a_repor" ? a.repor_ate || null : null, motivo_repor: a.motivo_repor || null, nota_aluno: a.nota_aluno || null, id: a.id, aluno_id: a.aluno_id, inicio: a.inicio, duracao_min: a.duracao_min, status: a.status, reagendamentos: a.reagendamentos, fixa: !!a.fixa_id, observacao: a.observacao, reposicao: !!a.reposicao, data_original: a.data_original || null});
+  const js = a => ({repor_ate: a.status === "a_repor" ? a.repor_ate || null : null, motivo_repor: a.motivo_repor || null, nota_aluno: a.nota_aluno || null, id: a.id, aluno_id: a.aluno_id, inicio: a.inicio, duracao_min: a.duracao_min, status: a.status, reagendamentos: a.reagendamentos, fixa: !!a.fixa_id, observacao: a.observacao, reposicao: !!a.reposicao, data_original: a.data_original || null,
+    reagendada_de: (db.hist.filter(h => h.aula_id === a.id && h.acao === "reagendou" && h.por === "aluno").sort((x, y) => x.em.localeCompare(y.em))[0] || {}).de || null});
   const fim = a => Date.parse(a.inicio) + a.duracao_min * 60000;
   const hist = (aluno_id, aula_id, acao, de, para, por, detalhe) => db.hist.unshift({aluno_id, aula_id, acao, de, para, por, detalhe, em: new Date(agora()).toISOString()});
   const prof = c => c === "demo" || erro("Chave da professora inválida.");
@@ -1769,6 +1768,7 @@ function apiDemo(){
   for (const [dd, hh] of [[1, "10:00"], [2, "15:00"], [2, "16:00"], [4, "09:00"], [5, "17:00"], [8, "10:00"], [9, "15:00"]]) addLivre(ts(somaDias(hoje, dd), hh), 60);
   for (let w = 1; w <= 6; w++) for (const a of db.alunos) {           // histórico de exemplo
     const f = db.fixas.find(x => x.aluno_id === a.id); if (!f) continue; let ymd = somaDias(hoje, -7 * w); while (dowDe(ymd) !== f.dia_semana) ymd = somaDias(ymd, 1);
+    if (db.aulas.some(x => x.fixa_id === f.id && x.data_original === ymd)) continue;   // já existe (o mês atual é gerado inteiro)
     db.aulas.push({id: uid(), aluno_id: a.id, inicio: ts(ymd, f.hora), duracao_min: 60, status: (w === 3 && a === th) ? "cancelada_cobrada" : "agendada", reagendamentos: 0, fixa_id: f.id, data_original: ymd, observacao: null});
   }
   const a1 = db.aulas.find(a => a.aluno_id === th.id && Date.parse(a.inicio) > agora() + 3 * H24);
@@ -1784,7 +1784,7 @@ function apiDemo(){
         pagamento: mp ? {aberto: true, mes: mp, abre: periodoPag(mp).abre, prazo: periodoPag(mp).fecha, valor: pg.valor ?? al.valor_mensal, desconto: pg.desconto, motivo: pg.motivo, pago: pg.pago, informado: pg.informado, membros: membrosJs(al.id, mp), aulas: pg.aulas ?? al.aulas_por_mes, texto: db.config.texto_pagamento} : {aberto: false},
         a_repor: minhas.filter(a => a.status === "a_repor").sort((x, y) => x.inicio.localeCompare(y.inicio)).map(js),
         aulas: minhas.filter(a => a.status !== "removida" && a.status !== "a_repor" && (sp(a.inicio).ymd.slice(0, 7) === hojeSP().slice(0, 7) || (a.status === "agendada" && Date.parse(a.inicio) > t && Date.parse(a.inicio) < t + 3 * H24))).sort((x, y) => x.inicio.localeCompare(y.inicio)).map(js),
-        movidas_fora: minhas.filter(a => a.fixa_id && !a.reposicao && !a.motivo_repor && !["removida", "a_repor", "cancelada_prof"].includes(a.status) && (a.data_original || "").slice(0, 7) === hojeSP().slice(0, 7) && sp(a.inicio).ymd.slice(0, 7) > hojeSP().slice(0, 7)).map(js),
+        movidas_fora: minhas.filter(a => !["removida", "a_repor", "cancelada_prof"].includes(a.status) && sp(a.inicio).ymd.slice(0, 7) > hojeSP().slice(0, 7)).map(js).filter(x => x.reagendada_de && sp(x.reagendada_de).ymd.slice(0, 7) === hojeSP().slice(0, 7)),
         passadas: minhas.filter(a => a.status !== "removida" && a.status !== "a_repor" && sp(a.inicio).ymd.slice(0, 7) < hojeSP().slice(0, 7)).sort((x, y) => y.inicio.localeCompare(x.inicio)).map(js),
         livres: db.livres.filter(l => Date.parse(l.inicio) > t && !ocupado(l.inicio) && (!l.so_alunos || l.so_alunos.includes(al.id)) && Date.parse(l.inicio) < t + (db.config.janela_dias + 1) * H24).sort((x, y) => x.inicio.localeCompare(y.inicio)),
         historico: db.hist.filter(h => h.aluno_id === al.id).slice(0, 40)};
