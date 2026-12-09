@@ -991,7 +991,7 @@ function abaHistAluno(d){
 }
 function abaRegras(){
   return `<div class="card regras">
-    <div class="regra"><div class="ico" style="background:var(--verde-claro)">↻</div><div><h3>Mais de 24h antes: reagendar</h3><p>Você pode trocar a aula por qualquer horário livre da teacher, até no mesmo dia.</p></div></div>
+    <div class="regra"><div class="ico" style="background:var(--verde-claro)">↻</div><div><h3>Mais de 24h antes: reagendar</h3><p>Você pode trocar a aula por qualquer horário livre da teacher a partir de amanhã (o dia de hoje não fica disponível).</p></div></div>
     <div class="regra"><div class="ico" style="background:var(--rosa-claro)">2×</div><div><h3>Cada aula pode ser reagendada até 2 vezes</h3><p>Depois disso o direito de reagendar acaba, e se você faltar, a aula conta como realizada.</p></div></div>
     <div class="regra"><div class="ico" style="background:var(--vermelho-claro)">⏰</div><div><h3>Menos de 24h antes: só cancelar</h3><p>A aula pode ser cancelada, mas conta como aula realizada e é cobrada normalmente.</p></div></div>
     ${A.dados && A.dados.janela_dias ? `<div class="regra"><div class="ico" style="background:var(--azul-claro)">📆</div><div><h3>Até ${A.dados.janela_dias} dias à frente</h3><p>Ao reagendar, repor ou marcar, você pode escolher horários livres da teacher em até ${A.dados.janela_dias} dias a partir de hoje.</p></div></div>` : ""}
@@ -1805,7 +1805,7 @@ function apiDemo(){
     gerar();
   };
   const js = a => ({repor_ate: a.status === "a_repor" ? a.repor_ate || null : null, motivo_repor: a.motivo_repor || null, nota_aluno: a.nota_aluno || null, id: a.id, aluno_id: a.aluno_id, inicio: a.inicio, duracao_min: a.duracao_min, status: a.status, reagendamentos: a.reagendamentos, fixa: !!a.fixa_id, observacao: a.observacao, reposicao: !!a.reposicao, data_original: a.data_original || null,
-    reagendada_de: (db.hist.filter(h => h.aula_id === a.id && h.acao === "reagendou" && h.por === "aluno").sort((x, y) => x.em.localeCompare(y.em))[0] || {}).de || null});
+    reagendada_de: (db.hist.filter(h => h.aula_id === a.id && h.por === "aluno" && (h.acao === "reagendou" || (h.acao === "repos" && !["Aula bônus marcada", "Reposição marcada"].includes(h.detalhe)))).sort((x, y) => x.em.localeCompare(y.em))[0] || {}).de || null});
   const fim = a => Date.parse(a.inicio) + a.duracao_min * 60000;
   const hist = (aluno_id, aula_id, acao, de, para, por, detalhe) => db.hist.unshift({aluno_id, aula_id, acao, de, para, por, detalhe, em: new Date(agora()).toISOString()});
   const prof = c => c === "demo" || erro("Chave da professora inválida.");
@@ -1846,7 +1846,7 @@ function apiDemo(){
         aulas: minhas.filter(a => a.status !== "removida" && a.status !== "a_repor" && (sp(a.inicio).ymd.slice(0, 7) === hojeSP().slice(0, 7) || (a.status === "agendada" && Date.parse(a.inicio) > t && Date.parse(a.inicio) < t + 3 * H24))).sort((x, y) => x.inicio.localeCompare(y.inicio)).map(js),
         movidas_fora: minhas.filter(a => !["removida", "a_repor", "cancelada_prof"].includes(a.status) && sp(a.inicio).ymd.slice(0, 7) > hojeSP().slice(0, 7)).map(js).filter(x => x.reagendada_de && sp(x.reagendada_de).ymd.slice(0, 7) === hojeSP().slice(0, 7)),
         passadas: minhas.filter(a => a.status !== "removida" && a.status !== "a_repor" && sp(a.inicio).ymd.slice(0, 7) < hojeSP().slice(0, 7)).sort((x, y) => y.inicio.localeCompare(x.inicio)).map(js),
-        livres: db.livres.filter(l => Date.parse(l.inicio) > t && !ocupado(l.inicio) && (!l.so_alunos || l.so_alunos.includes(al.id)) && Date.parse(l.inicio) < t + (db.config.janela_dias + 1) * H24).sort((x, y) => x.inicio.localeCompare(y.inicio)),
+        livres: db.livres.filter(l => sp(l.inicio).ymd > hojeSP() && !ocupado(l.inicio) && (!l.so_alunos || l.so_alunos.includes(al.id)) && Date.parse(l.inicio) < t + (db.config.janela_dias + 1) * H24).sort((x, y) => x.inicio.localeCompare(y.inicio)),
         historico: db.hist.filter(h => h.aluno_id === al.id).slice(0, 40)};
     },
     aluno_reagendar({p_token, p_aula, p_livre}){
@@ -1856,6 +1856,7 @@ function apiDemo(){
       if (a.reagendamentos >= 2) erro("Essa aula já foi reagendada 2 vezes. O direito de reagendamento acabou.");
       const l = db.livres.find(x => x.id === p_livre) || erro("Esse horário acabou de ser ocupado. Escolha outro.");
       if (Date.parse(l.inicio) <= agora()) erro("Esse horário já passou. Escolha outro.");
+      if (sp(l.inicio).ymd <= hojeSP()) erro("Não dá para marcar aula para hoje. Escolha um dia a partir de amanhã.");
       if (ocupado(l.inicio)) erro("Esse horário acabou de ser ocupado. Escolha outro.");
       const antigo = a.inicio; a.inicio = l.inicio; a.reagendamentos++;
       db.livres = db.livres.filter(x => x !== l);
@@ -1868,6 +1869,7 @@ function apiDemo(){
       const a = db.aulas.find(x => x.id === p_aula && x.aluno_id === al.id && x.status === "a_repor") || erro("Essa aula não está mais para repor.");
       const l = db.livres.find(x => x.id === p_livre) || erro("Esse horário acabou de ser ocupado. Escolha outro.");
       if (Date.parse(l.inicio) <= agora() || ocupado(l.inicio)) erro("Esse horário acabou de ser ocupado. Escolha outro.");
+      if (sp(l.inicio).ymd <= hojeSP()) erro("Não dá para marcar aula para hoje. Escolha um dia a partir de amanhã.");
       const antigo = a.inicio; Object.assign(a, {inicio: l.inicio, status: "agendada", reposicao: true});
       db.livres = db.livres.filter(x => x !== l); hist(al.id, a.id, "repos", antigo, l.inicio, "aluno", a.motivo_repor === "bonus" ? "Aula bônus marcada" : a.motivo_repor === "manual" ? "Reposição marcada" : "Reposição de aula");
       return {ok: true};
@@ -1966,6 +1968,7 @@ function apiDemo(){
     aluno_marcar({p_token, p_livre}){ const al = alunoTok(p_token); if (!al.agenda_livre) erro("Para marcar uma aula nova, fale com a teacher Jessy.");
       const l = db.livres.find(x => x.id === p_livre) || erro("Esse horário acabou de ser ocupado. Escolha outro.");
       if (Date.parse(l.inicio) <= agora() || ocupado(l.inicio)) erro("Esse horário acabou de ser ocupado. Escolha outro.");
+      if (sp(l.inicio).ymd <= hojeSP()) erro("Não dá para marcar aula para hoje. Escolha um dia a partir de amanhã.");
       const m = sp(l.inicio).ymd.slice(0, 7);
       if (al.aulas_por_mes && db.aulas.filter(a => a.aluno_id === al.id && ["agendada", "cancelada_cobrada", "falta", "expirada"].includes(a.status) && !a.reposicao && a.motivo_repor !== "bonus" && a.motivo_repor !== "manual" && sp(a.inicio).ymd.slice(0, 7) === m).length >= al.aulas_por_mes)
         erro(`Você já marcou as ${al.aulas_por_mes} aulas deste mês. 🌸`);
