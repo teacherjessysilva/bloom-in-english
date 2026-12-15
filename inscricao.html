@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inscrição · Turma de Inglês</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--rosa:#f7dde5;--rosa-claro:#fdf3f6;--rosa-forte:#e48aa6;--azul:#1d2847;--azul-suave:#3b4a75;--cinza:#6b7189;--linha:#ecd3dc;--ok:#2f8a63;--erro:#c0394f}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Nunito',system-ui,sans-serif;color:var(--azul);line-height:1.55;
+       background:linear-gradient(180deg,var(--rosa) 0,var(--rosa-claro) 320px,#fff 100%)}
+  .wrap{max-width:620px;margin:0 auto;padding:32px 18px 60px}
+  .card{background:#fff;border:1px solid var(--linha);border-radius:22px;padding:26px 24px;margin-bottom:16px;box-shadow:0 8px 28px rgba(29,40,71,.06)}
+  .topo{text-align:center}
+  .selo{display:inline-block;background:var(--azul);color:#fff;border-radius:999px;padding:6px 16px;font-weight:800;font-size:14px}
+  h1{font-family:'Fraunces',Georgia,serif;font-size:34px;line-height:1.1;margin:14px 0 8px}
+  .desc{color:var(--azul-suave);margin:0}
+  .vagas{margin-top:18px}
+  .barra{height:12px;border-radius:999px;background:var(--rosa-claro);border:1px solid var(--linha);overflow:hidden}
+  .barra i{display:block;height:100%;background:linear-gradient(90deg,var(--rosa-forte),var(--azul));border-radius:999px;transition:width .6s}
+  .vagas p{margin:8px 0 0;font-weight:800;font-size:15px}
+  label.campo{display:block;font-weight:700;margin:14px 0 6px}
+  input[type=text],input[type=tel],input[type=email],textarea{width:100%;padding:12px 14px;border:1.5px solid var(--linha);border-radius:12px;font:inherit;color:var(--azul);background:#fffafb}
+  input:focus,textarea:focus{outline:none;border-color:var(--rosa-forte);box-shadow:0 0 0 4px rgba(228,138,166,.18)}
+  textarea{min-height:80px;resize:vertical}
+  .niveis{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .niveis label{display:flex;gap:8px;align-items:center;padding:11px 12px;border:1.5px solid var(--linha);border-radius:12px;cursor:pointer;font-weight:600}
+  .niveis label:has(input:checked){border-color:var(--azul);background:#f2f4fa}
+  .niveis input{accent-color:var(--azul)}
+  button.enviar{width:100%;margin-top:20px;padding:16px;border:0;border-radius:14px;background:var(--azul);color:#fff;font:800 18px 'Nunito',sans-serif;cursor:pointer}
+  button.enviar:hover{background:var(--azul-suave)}
+  button.enviar:disabled{opacity:.6;cursor:wait}
+  .erro{color:var(--erro);font-weight:700;font-size:14px;margin-top:10px;min-height:1em}
+  .aviso{text-align:center;color:var(--azul-suave);font-size:17px}
+  .escondido{display:none}
+  #pronto{text-align:center;padding:40px 24px}
+  #pronto .ico{font-size:60px}
+  #pronto h1{font-size:32px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="card topo">
+    <span class="selo" id="quando">…</span>
+    <h1 id="titulo">Turma de Inglês</h1>
+    <p class="desc" id="descricao"></p>
+    <div class="vagas" id="boxVagas"><div class="barra"><i id="barra" style="width:0"></i></div><p id="txtVagas">Carregando vagas…</p></div>
+  </div>
+
+  <form class="card" id="form" novalidate>
+    <label class="campo" for="nome">Nome completo *</label>
+    <input type="text" id="nome" autocomplete="name">
+    <label class="campo" for="whatsapp">WhatsApp * <span style="font-weight:400;color:var(--cinza);font-size:13px">(com DDD)</span></label>
+    <input type="tel" id="whatsapp" placeholder="(11) 91234-5678" autocomplete="tel">
+    <label class="campo" for="email">E-mail</label>
+    <input type="email" id="email" autocomplete="email">
+    <label class="campo">Qual é o seu nível de inglês?</label>
+    <div class="niveis">
+      <label><input type="radio" name="nivel" value="Iniciante"> Iniciante</label>
+      <label><input type="radio" name="nivel" value="Básico"> Básico</label>
+      <label><input type="radio" name="nivel" value="Intermediário"> Intermediário</label>
+      <label><input type="radio" name="nivel" value="Avançado"> Avançado</label>
+    </div>
+    <label class="campo" for="mensagem">Quer contar algo? <span style="font-weight:400;color:var(--cinza);font-size:13px">(opcional)</span></label>
+    <textarea id="mensagem" placeholder="Ex.: quero treinar conversação para viajar"></textarea>
+    <button type="submit" class="enviar" id="btn">Quero me inscrever 🌸</button>
+    <div class="erro" id="erro"></div>
+  </form>
+
+  <div class="card aviso escondido" id="fechadas">🔒 As inscrições para esta turma estão fechadas no momento.</div>
+
+  <div class="card escondido" id="pronto">
+    <div class="ico">🎉</div>
+    <h1 id="prontoTit">Inscrição feita!</h1>
+    <p class="desc" id="prontoTxt"></p>
+  </div>
+</div>
+
+<script>
+/* ===== CONFIGURAÇÃO: dados do SEU projeto no Supabase =====
+   Supabase > botão "Connect" (ou Project Settings > API)      */
+const SUPABASE_URL = 'COLE_AQUI_A_PROJECT_URL';
+const SUPABASE_KEY = 'COLE_AQUI_A_CHAVE_PUBLISHABLE';
+/* ========================================================== */
+
+async function rpc(fn, body){
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method:'POST',
+    headers: Object.assign({ 'apikey':SUPABASE_KEY, 'Content-Type':'application/json' },
+      SUPABASE_KEY.startsWith('sb_') ? {} : { 'Authorization':`Bearer ${SUPABASE_KEY}` }),
+    body: JSON.stringify(body || {})
+  });
+  const txt = await r.text();
+  if(!r.ok){ let m = txt; try{ m = JSON.parse(txt).message || txt; }catch(_){} throw new Error(m); }
+  return txt ? JSON.parse(txt) : null;
+}
+const $ = id => document.getElementById(id);
+
+async function carregar(){
+  try{
+    const t = await rpc('tur_publico');
+    $('titulo').textContent = t.titulo;
+    $('quando').textContent = '📅 ' + t.quando;
+    $('descricao').textContent = t.descricao;
+    const restam = Math.max(t.total_vagas - t.ocupadas, 0);
+    $('barra').style.width = Math.min(100, t.total_vagas ? t.ocupadas / t.total_vagas * 100 : 100) + '%';
+    $('txtVagas').textContent = restam > 0
+      ? (restam === 1 ? 'Última vaga! 🔥' : `Restam ${restam} de ${t.total_vagas} vagas`)
+      : 'Turma cheia — inscreva-se para entrar na lista de espera';
+    if(!t.abertas){ $('form').classList.add('escondido'); $('fechadas').classList.remove('escondido'); }
+  }catch(e){
+    console.error(e);
+    $('txtVagas').textContent = 'Não consegui carregar as vagas agora.';
+  }
+}
+
+$('form').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('erro').textContent = '';
+  const dados = {
+    nome: $('nome').value.trim(), whatsapp: $('whatsapp').value.trim(), email: $('email').value.trim(),
+    nivel: (document.querySelector('[name=nivel]:checked') || {}).value || '', mensagem: $('mensagem').value.trim()
+  };
+  if(!dados.nome){ $('erro').textContent = 'Escreva seu nome, por favor.'; return; }
+  if(!dados.whatsapp){ $('erro').textContent = 'Coloque seu WhatsApp, por favor.'; return; }
+  $('btn').disabled = true; $('btn').textContent = 'Enviando…';
+  try{
+    const r = await rpc('tur_inscrever', { d: dados });
+    $('form').classList.add('escondido');
+    $('pronto').classList.remove('escondido');
+    const primeiro = dados.nome.split(' ')[0];
+    if(r.status === 'lista de espera'){
+      $('prontoTit').textContent = 'Você está na lista de espera!';
+      $('prontoTxt').textContent = `${primeiro}, a turma já está cheia, mas se abrir uma vaga eu te chamo no WhatsApp. 💛`;
+    }else{
+      $('prontoTxt').textContent = `Obrigada, ${primeiro}! Sua vaga está reservada. Logo eu te chamo no WhatsApp com os detalhes. 🌸`;
+    }
+    window.scrollTo({ top:0, behavior:'smooth' });
+  }catch(err){
+    console.error(err);
+    $('erro').textContent = /fechadas/.test(err.message) ? 'As inscrições acabaram de fechar. 😕' : 'Ops, não consegui enviar. Tente de novo.';
+    $('btn').disabled = false; $('btn').textContent = 'Quero me inscrever 🌸';
+  }
+});
+
+carregar();
+</script>
+</body>
+</html>

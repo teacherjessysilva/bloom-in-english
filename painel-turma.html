@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>Painel · Turma de Inglês</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--rosa:#f7dde5;--rosa-claro:#fdf3f6;--rosa-forte:#e48aa6;--azul:#1d2847;--azul-suave:#3b4a75;--cinza:#6b7189;--linha:#ecd3dc;--ok:#2f8a63;--erro:#c0394f;--amarelo:#e0a83b}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'Nunito',system-ui,sans-serif;color:var(--azul);background:var(--rosa-claro);line-height:1.5}
+  .wrap{max-width:900px;margin:0 auto;padding:24px 16px 60px}
+  h1{font-family:'Fraunces',Georgia,serif;font-size:28px;margin:0}
+  .sub{color:var(--azul-suave);font-weight:700;margin:2px 0 18px}
+  .card{background:#fff;border:1px solid var(--linha);border-radius:18px;padding:20px;margin-bottom:14px;box-shadow:0 6px 20px rgba(29,40,71,.05)}
+  h2{font-family:'Fraunces',Georgia,serif;font-size:21px;margin:0 0 12px}
+  .abas{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+  .aba{padding:11px 18px;border-radius:999px;background:#fff;color:var(--azul);font:800 15px 'Nunito',sans-serif;cursor:pointer;border:1.5px solid var(--linha)}
+  .aba.ativa{background:var(--azul);color:#fff;border-color:var(--azul)}
+  .painel{display:none}.painel.ativo{display:block}
+  .numeros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+  @media(max-width:600px){.numeros{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .num{background:#fff;border:1px solid var(--linha);border-radius:16px;padding:14px;text-align:center}
+  .num b{display:block;font-family:'Fraunces',Georgia,serif;font-size:32px;line-height:1.1}
+  .num span{font-size:13px;color:var(--cinza);font-weight:700}
+  .linha{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px dashed var(--linha)}
+  .linha:last-child{border-bottom:0}
+  .pos{font-weight:800;color:var(--cinza)}
+  .nome{font-weight:800;font-size:16px}
+  .det{font-size:13px;color:var(--cinza)}
+  .det i{font-style:normal;color:var(--azul-suave)}
+  .acoes{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+  select,input,textarea{font:inherit;color:var(--azul);padding:9px 11px;border:1.5px solid var(--linha);border-radius:10px;background:#fffafb}
+  .st-inscrito{border-color:var(--rosa-forte)} .st-confirmado{border-color:var(--ok);background:#eef8f2}
+  .st-lista{border-color:var(--amarelo);background:#fdf6e7} .st-cancelado{color:var(--cinza)}
+  button{font:700 14px 'Nunito',sans-serif;cursor:pointer;border-radius:10px;border:0;padding:10px 16px}
+  .btn{background:var(--azul);color:#fff}.btn-sec{background:var(--rosa);color:var(--azul)}
+  .btn-x{background:transparent;color:var(--erro);padding:6px 8px}
+  a.zap{background:#25d366;color:#fff;text-decoration:none;font-weight:800;padding:8px 12px;border-radius:10px;font-size:13px}
+  label.campo{display:block;font-weight:700;margin:12px 0 6px}
+  .full{width:100%}
+  .switch{display:flex;align-items:center;gap:10px;font-weight:800;margin-top:14px;cursor:pointer}
+  .switch input{width:22px;height:22px;accent-color:var(--ok)}
+  .vazio{text-align:center;color:var(--cinza);padding:24px}
+  #login{max-width:420px;margin:60px auto;text-align:center}
+  #login input{width:100%;margin:12px 0}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--azul);color:#fff;padding:10px 18px;border-radius:999px;font-weight:700;opacity:0;transition:.25s;pointer-events:none}
+  .toast.on{opacity:1}
+  .escondido{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🌸 Painel da turma</h1>
+  <p class="sub" id="subtitulo">Inscrições</p>
+
+  <div id="login" class="card escondido">
+    <h2>Entrar no painel</h2>
+    <p class="det">Cole a chave que apareceu no Supabase quando você rodou o SQL.</p>
+    <input type="password" id="chaveInput" placeholder="sua chave">
+    <button class="btn" id="btnEntrar">Entrar</button>
+    <p class="det" id="loginErro" style="color:var(--erro)"></p>
+  </div>
+
+  <div id="app" class="escondido">
+    <div class="abas">
+      <button class="aba ativa" data-aba="lista">📋 Inscritos</button>
+      <button class="aba" data-aba="turma">⚙️ Turma</button>
+    </div>
+
+    <section class="painel ativo" id="p-lista">
+      <div class="numeros" id="numeros"></div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px">
+          <h2 style="margin:0">Quem se inscreveu</h2>
+          <button class="btn-sec" id="btnCopiar">Copiar lista</button>
+        </div>
+        <div id="lista"></div>
+      </div>
+    </section>
+
+    <section class="painel" id="p-turma">
+      <div class="card">
+        <h2>Dados da turma</h2>
+        <label class="campo" for="cTitulo">Nome da turma</label><input class="full" id="cTitulo">
+        <label class="campo" for="cQuando">Dia e horário</label><input class="full" id="cQuando">
+        <label class="campo" for="cDesc">Descrição</label><textarea class="full" id="cDesc" rows="3"></textarea>
+        <label class="campo" for="cVagas">Total de vagas</label><input type="number" id="cVagas" min="0" style="width:120px">
+        <label class="switch"><input type="checkbox" id="cAbertas"> Inscrições abertas</label>
+        <div style="margin-top:16px"><button class="btn" id="btnSalvar">Salvar</button></div>
+      </div>
+      <div class="card"><p class="det" style="margin:0">Este aparelho lembra a sua chave. <button class="btn-x" id="btnSair">Sair do painel</button></p></div>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===== CONFIGURAÇÃO: os mesmos dados do inscricao.html ===== */
+const SUPABASE_URL = 'COLE_AQUI_A_PROJECT_URL';
+const SUPABASE_KEY = 'COLE_AQUI_A_CHAVE_PUBLISHABLE';
+/* =========================================================== */
+
+const STATUS = ['inscrito','confirmado','lista de espera','cancelado'];
+const NOME_ST = { 'inscrito':'🆕 Inscrito', 'confirmado':'✅ Confirmado', 'lista de espera':'⏳ Lista de espera', 'cancelado':'✖ Cancelado' };
+let chave = '', dados = null;
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function lsGet(k){ try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } }
+function lsSet(k,v){ try{ v ? localStorage.setItem(k,v) : localStorage.removeItem(k); }catch(e){} }
+function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('on'); clearTimeout(el._t); el._t=setTimeout(()=>el.classList.remove('on'),2200); }
+
+async function rpc(fn, body){
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method:'POST',
+    headers: Object.assign({ 'apikey':SUPABASE_KEY, 'Content-Type':'application/json' },
+      SUPABASE_KEY.startsWith('sb_') ? {} : { 'Authorization':`Bearer ${SUPABASE_KEY}` }),
+    body: JSON.stringify(body || {})
+  });
+  const txt = await r.text();
+  if(!r.ok){ let m = txt; try{ m = JSON.parse(txt).message || txt; }catch(_){} throw new Error(m); }
+  return txt ? JSON.parse(txt) : null;
+}
+
+async function entrar(k){
+  if(!k){ $('login').classList.remove('escondido'); return; }
+  try{
+    dados = await rpc('tur_admin_dados', { chave:k });
+    chave = k; lsSet('turma_chave', k);
+    $('login').classList.add('escondido'); $('app').classList.remove('escondido');
+    render();
+  }catch(e){
+    lsSet('turma_chave','');
+    $('app').classList.add('escondido'); $('login').classList.remove('escondido');
+    $('loginErro').textContent = /Chave inv/.test(e.message) ? 'Essa chave não confere.' : 'Erro: ' + e.message;
+  }
+}
+async function recarregar(){ dados = await rpc('tur_admin_dados', { chave }); render(); }
+
+function render(){
+  const c = dados.config, ins = dados.inscricoes;
+  $('subtitulo').textContent = `${c.titulo} · ${c.quando} · inscrições ${c.abertas ? 'abertas 🟢' : 'fechadas 🔒'}`;
+  const conta = s => ins.filter(i => i.status === s).length;
+  const ocupadas = conta('inscrito') + conta('confirmado');
+  $('numeros').innerHTML = [
+    [ocupadas + '/' + c.total_vagas, 'vagas ocupadas'],
+    [conta('confirmado'), 'confirmados'],
+    [conta('inscrito'), 'a confirmar'],
+    [conta('lista de espera'), 'na lista de espera']
+  ].map(([n,t]) => `<div class="num"><b>${n}</b><span>${t}</span></div>`).join('');
+
+  $('lista').innerHTML = ins.length ? ins.map((i, k) => {
+    const data = new Date(i.criado_em).toLocaleString('pt-BR',{ timeZone:'America/Sao_Paulo', day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' });
+    const num = (i.whatsapp||'').replace(/\D/g,''); const numZap = num.length <= 11 ? '55'+num : num;
+    const cls = 'st-' + i.status.split(' ')[0];
+    return `<div class="linha">
+      <span class="pos">${k+1}</span>
+      <div><div class="nome">${esc(i.nome)}</div>
+        <div class="det">${esc(i.whatsapp)}${i.email?' · '+esc(i.email):''}${i.nivel?' · <i>'+esc(i.nivel)+'</i>':''} · ${data}</div>
+        ${i.mensagem?`<div class="det">💬 ${esc(i.mensagem)}</div>`:''}</div>
+      <div class="acoes">
+        ${num?`<a class="zap" href="https://wa.me/${numZap}" target="_blank" rel="noopener">WhatsApp</a>`:''}
+        <select class="${cls}" data-st="${i.id}">${STATUS.map(s=>`<option value="${s}" ${s===i.status?'selected':''}>${NOME_ST[s]}</option>`).join('')}</select>
+        <button class="btn-x" data-del="${i.id}" title="Apagar">✕</button>
+      </div></div>`;
+  }).join('') : '<p class="vazio">Ninguém se inscreveu ainda. Compartilhe o link do formulário! 🌸</p>';
+
+  $('cTitulo').value = c.titulo; $('cQuando').value = c.quando; $('cDesc').value = c.descricao;
+  $('cVagas').value = c.total_vagas; $('cAbertas').checked = c.abertas;
+}
+
+document.querySelectorAll('.aba').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.aba').forEach(x => x.classList.toggle('ativa', x===b));
+  document.querySelectorAll('.painel').forEach(p => p.classList.toggle('ativo', p.id==='p-'+b.dataset.aba));
+});
+$('lista').addEventListener('change', async e => {
+  const id = e.target.dataset.st; if(!id) return;
+  try{ await rpc('tur_admin_status', { chave, p_id:+id, p_status:e.target.value }); await recarregar(); toast('Status atualizado'); }
+  catch(err){ toast('Não consegui salvar'); }
+});
+$('lista').addEventListener('click', async e => {
+  const id = e.target.dataset.del; if(!id) return;
+  if(!confirm('Apagar esta inscrição?')) return;
+  try{ await rpc('tur_admin_apagar', { chave, p_id:+id }); await recarregar(); toast('Apagado'); }
+  catch(err){ toast('Não consegui apagar'); }
+});
+$('btnCopiar').onclick = async () => {
+  const txt = dados.inscricoes.filter(i => i.status !== 'cancelado')
+    .map((i,k) => `${k+1}. ${i.nome} · ${i.whatsapp} · ${NOME_ST[i.status].replace(/^\S+ /,'')}`).join('\n');
+  try{ await navigator.clipboard.writeText(`${dados.config.titulo} · ${dados.config.quando}\n\n${txt}`); toast('Lista copiada 📋'); }
+  catch(e){ toast('Não consegui copiar'); }
+};
+$('btnSalvar').onclick = async () => {
+  try{
+    await rpc('tur_admin_config', { chave, p_titulo:$('cTitulo').value.trim(), p_quando:$('cQuando').value.trim(),
+      p_descricao:$('cDesc').value.trim(), p_total:parseInt($('cVagas').value,10)||0, p_abertas:$('cAbertas').checked });
+    await recarregar(); toast('Turma salva 🌸');
+  }catch(e){ toast('Não consegui salvar'); }
+};
+$('btnEntrar').onclick = () => entrar($('chaveInput').value.trim());
+$('chaveInput').onkeydown = e => { if(e.key==='Enter') $('btnEntrar').click(); };
+$('btnSair').onclick = () => { lsSet('turma_chave',''); location.reload(); };
+
+entrar(new URLSearchParams(location.search).get('k') || lsGet('turma_chave'));
+if(new URLSearchParams(location.search).has('k')) history.replaceState(null,'',location.pathname);
+</script>
+</body>
+</html>
