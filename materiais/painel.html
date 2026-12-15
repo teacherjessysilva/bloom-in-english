@@ -65,7 +65,7 @@ input,textarea,select{font-family:inherit;color:inherit;font-size:.95rem}
 .aula{background:var(--branco);border-radius:var(--raio);box-shadow:var(--sombra);padding:18px 20px}
 .aula.rasc{opacity:.75;border:1.5px dashed var(--linha)}
 .aula-top{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
-.data-box{flex:none;width:58px;height:62px;border-radius:14px;background:var(--rosa-claro);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--rosa-texto)}
+.data-box{flex:none;min-width:58px;width:auto;padding:0 8px;height:62px;white-space:nowrap;border-radius:14px;background:var(--rosa-claro);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--rosa-texto)}
 .data-box b{font-family:'Fraunces',serif;font-size:1.4rem;line-height:1;color:var(--azul)}
 .data-box span{font-size:.7rem;font-weight:800;text-transform:uppercase}
 .aula-info{flex:1;min-width:220px}
@@ -173,6 +173,7 @@ input,textarea,select{font-family:inherit;color:inherit;font-size:.95rem}
 /* Modal */
 .fundo-modal{position:fixed;inset:0;background:rgba(29,40,71,.45);display:none;align-items:flex-start;justify-content:center;z-index:40;overflow:auto;padding:30px 14px}
 .fundo-modal.on{display:flex}
+#m-escolher{z-index:45}
 .modal{background:var(--branco);border-radius:22px;width:100%;max-width:680px;padding:24px;box-shadow:0 20px 60px rgba(0,0,0,.2)}
 .modal h2{font-family:'Fraunces',serif;margin-bottom:16px}
 .campo{margin-bottom:14px}
@@ -253,6 +254,9 @@ input,textarea,select{font-family:inherit;color:inherit;font-size:.95rem}
       <div class="campo"><label id="l-data">Data da aula</label><input type="date" id="f-data"></div>
     </div>
     <div class="campo"><label id="l-desc">Recado no topo da aula (opcional)</label><textarea id="f-desc" placeholder="Ex.: Revise as abas 2 e 3 antes da próxima aula 😉"></textarea></div>
+    <div class="campo" id="c-datas" hidden><label>📅 Aulas com este material</label>
+      <div style="font-size:.82rem;color:var(--cinza);margin:-2px 0 8px">Usou o mesmo material em mais de uma aula? Marque todas: o aluno vê um material só, com as datas, e continua de onde parou.</div>
+      <div class="checks" id="f-datas"></div></div>
     <div class="campo" id="c-alunos"><label>Para quem? (marque os dois para uma dupla)</label>
       <label class="toggle" id="t-todos" style="margin-bottom:8px"><input type="checkbox" id="f-todos" onchange="document.getElementById('f-alunos').style.display=this.checked?'none':''"> 📢 Para todos os alunos (inclusive quem entrar depois)</label>
       <div class="checks" id="f-alunos"></div></div>
@@ -268,6 +272,7 @@ input,textarea,select{font-family:inherit;color:inherit;font-size:.95rem}
         <input type="url" id="f-link-url" placeholder="Ou cole um link (YouTube, site, artigo…)">
         <input type="text" id="f-link-nome" placeholder="Nome do link">
         <button class="btn claro peq" onclick="addLink()">+ Link</button>
+        <button class="btn claro peq" onclick="escolherCopia()" title="Copia os arquivos de uma aula que você já postou">📋 Usar material de outra aula</button>
       </div>
       <div id="f-fila" class="fila"></div>
     </div>
@@ -279,6 +284,26 @@ input,textarea,select{font-family:inherit;color:inherit;font-size:.95rem}
     </div>
   </div>
 </div>
+
+<!-- Modal de escolher (continuação / usar material de outra aula) -->
+<div class="fundo-modal" id="m-escolher" onclick="if(event.target===this)fecharModal('m-escolher')">
+  <div class="modal" style="max-width:560px">
+    <h2 id="esc-tit"></h2>
+    <p id="esc-sub" style="color:var(--cinza);margin:-8px 0 14px;font-size:.92rem"></p>
+    <input type="text" id="esc-busca" placeholder="🔎 Buscar pelo nome ou título…" oninput="desenharEscolha()" style="width:100%;border:1.5px solid var(--linha);border-radius:12px;padding:10px 12px;background:var(--fundo);margin-bottom:10px">
+    <div id="esc-lista" style="display:grid;gap:8px;max-height:55vh;overflow:auto"></div>
+    <div class="rodape-modal"><button class="btn claro" onclick="fecharModal('m-escolher')">Cancelar</button></div>
+  </div>
+</div>
+<style>
+.op-esc{display:flex;gap:12px;align-items:center;text-align:left;width:100%;padding:10px 12px;border-radius:14px;border:1.5px solid var(--linha);background:var(--fundo)}
+.op-esc:hover{border-color:var(--rosa-forte);background:var(--rosa-claro)}
+.op-esc .data-box{width:48px;height:52px}
+.op-esc .data-box b{font-size:1.15rem}
+.op-esc b.t{display:block;font-size:.95rem}
+.op-esc small{color:var(--cinza);font-weight:700;font-size:.78rem}
+.chip.cont{background:#e7f0ff;color:#2d5bb8;cursor:pointer;border:0;font-family:inherit}
+</style>
 
 <!-- Modal de aluno -->
 <div class="fundo-modal" id="m-aluno">
@@ -400,8 +425,10 @@ function irAba(a){ S.aba = a; render(); if (a==='recados' && S.conversa) marcarL
 function telaAulas(){
   const doFiltro = a => !S.filtro || a.alunos.includes(S.filtro);
   const pend = D.aulas.filter(a => pendente(a) && doFiltro(a)).sort((x,y) => (y.inicio||'').localeCompare(x.inicio||''));
-  const lista = D.aulas.filter(a => !a.extra && !pendente(a) && doFiltro(a) && (S.verDisp || !a.dispensada));
-  const nDisp = D.aulas.filter(a => !a.extra && a.dispensada && doFiltro(a)).length;
+  const ultimaData = a => [a.data, ...D.aulas.filter(c => c.continuacao_de === a.id).map(c => c.data)].filter(Boolean).sort().pop() || '';
+  const lista = D.aulas.filter(a => !a.extra && !a.continuacao_de && !pendente(a) && doFiltro(a) && (S.verDisp || !a.dispensada))
+    .sort((x, y) => ultimaData(y).localeCompare(ultimaData(x)) || (y.criado_em || '').localeCompare(x.criado_em || ''));
+  const nDisp = D.aulas.filter(a => !a.extra && !a.continuacao_de && a.dispensada && doFiltro(a)).length;
   let h = `<div class="barra">
     <select onchange="S.filtro=this.value;render()">
       <option value="">Todos os alunos</option>
@@ -425,6 +452,7 @@ function telaAulas(){
         <div class="pend-info"><b>${esc(dest.map(x => x.nome).join(' e ')) || 'Aluno'}${turma?` <small>· ${esc(turma)}</small>`:''}</b>
           <small>${a.inicio ? quando(a.inicio) : ''}</small><span class="estado">aula concluída</span></div>
         <button class="btn rosa peq" onclick="abrirModalAula('${a.id}')">📎 Adicionar materiais</button>
+        <button class="btn claro peq" onclick="escolherContinuacao('${a.id}')" title="Vocês continuaram o material de uma aula anterior">🔁 Mesmo material de outra aula</button>
         <button class="btn claro peq" onclick="dispensar('${a.id}', true)">Dispensar</button>
       </div>`; }).join('')}</div>
   </div>`;
@@ -506,20 +534,76 @@ async function mudarDesde(v){
   try { await rpc('sm_prof_vincular_desde', { p_chave: CHAVE, p_data: v }); await recarregar(); toast('Pronto! Aulas da agenda desde ' + v.split('-').reverse().join('/') + ' 📅'); }
   catch(e){ toast('Erro: ' + e.message); recarregar().catch(()=>{}); }
 }
+/* ---------- escolher uma aula (continuação / copiar material) ---------- */
+let ESC = { opcoes: [], ao: null };
+function abrirEscolha(tit, sub, opcoes, ao){
+  ESC = { opcoes, ao };
+  document.getElementById('esc-tit').textContent = tit; document.getElementById('esc-sub').textContent = sub;
+  document.getElementById('esc-busca').value = ''; desenharEscolha();
+  document.getElementById('m-escolher').classList.add('on');
+}
+function desenharEscolha(){
+  const q = document.getElementById('esc-busca').value.trim().toLowerCase();
+  const lista = ESC.opcoes.filter(o => !q || (o.titulo + ' ' + o.quem).toLowerCase().includes(q));
+  document.getElementById('esc-lista').innerHTML = lista.length ? lista.map((o, i) => {
+    const p = dataPartes(o.data);
+    return `<button class="op-esc" onclick="escolheu(${ESC.opcoes.indexOf(o)})"><div class="data-box">${p?`<b>${p.d}</b><span>${MESES[p.m-1]}</span>`:'<b>•</b>'}</div>
+      <div><b class="t">${esc(o.titulo)}</b><small>${esc(o.quem)} · ${o.n} ${o.n === 1 ? 'material' : 'materiais'}</small></div></button>`;
+  }).join('') : '<div class="sem">Nenhuma aula com material encontrada.</div>';
+}
+function escolheu(i){ const o = ESC.opcoes[i]; fecharModal('m-escolher'); ESC.ao(o); }
+const nomesDe = a => a.para_todos ? 'Todos os alunos' : a.alunos.map(alunoPor).filter(Boolean).map(x => x.nome.split(' ')[0]).join(' e ');
+function escolherContinuacao(pendId){
+  const pend = aulaPor(pendId);
+  const opcoes = D.aulas.filter(a => a.id !== pendId && !a.extra && !a.continuacao_de && a.arquivos.length && a.alunos.some(x => pend.alunos.includes(x)))
+    .sort((x, y) => (y.data || '').localeCompare(x.data || ''))
+    .map(a => ({ id: a.id, titulo: a.titulo, data: a.data, quem: nomesDe(a), n: a.arquivos.length }));
+  if (!opcoes.length) return toast('Este aluno ainda não tem outra aula com material para continuar.');
+  abrirEscolha('🔁 Mesmo material de outra aula', `Qual material vocês usaram na aula de ${pend.data ? pend.data.split('-').reverse().join('/') : ''} (${nomesDe(pend)})? O aluno continua de onde parou, com as respostas guardadas.`, opcoes, async o => {
+    try { await rpc('sm_prof_continuar', { p_chave: CHAVE, p_id: pendId, p_de: o.id }); await recarregar(); toast('Marcado como continuação de “' + o.titulo + '” 🔁'); }
+    catch(e){ toast('Erro: ' + e.message); }
+  });
+}
+async function desfazerContinuacao(id){
+  if (!confirm('Desfazer a continuação? A aula volta para “Aguardando materiais”.')) return;
+  try { await rpc('sm_prof_continuar', { p_chave: CHAVE, p_id: id, p_de: null }); await recarregar(); toast('Continuação desfeita'); } catch(e){ toast('Erro: ' + e.message); }
+}
+function escolherCopia(){
+  const opcoes = D.aulas.filter(a => a.id !== S.editAula && a.arquivos.length)
+    .sort((x, y) => (y.data || '').localeCompare(x.data || ''))
+    .map(a => ({ id: a.id, titulo: a.titulo, data: a.data, quem: (a.dica ? '🎬 Tip · ' : a.extra ? '⭐ Extra · ' : '') + nomesDe(a), n: a.arquivos.length }));
+  if (!opcoes.length) return toast('Ainda não tem nenhuma aula com material para copiar.');
+  abrirEscolha('📋 Usar material de outra aula', 'Os arquivos são copiados para esta aula. Cada aluno faz e guarda as próprias respostas.', opcoes, o => {
+    const a = aulaPor(o.id);
+    a.arquivos.forEach(f => S.fila.push({ copia: f.id, tipo: f.tipo, nome: f.nome, origem: a.titulo, url: f.url }));
+    const ft = document.getElementById('f-titulo');
+    if (!ft.value.trim() || /^Aula de \d{2}\/\d{2}$/.test(ft.value.trim())) ft.value = a.titulo;
+    desenharFila(); toast(a.arquivos.length + (a.arquivos.length === 1 ? ' material adicionado' : ' materiais adicionados') + '. Clique em Salvar 😉');
+  });
+}
 async function dispensar(id, sim){
   try { await rpc('sm_prof_dispensar', { p_chave: CHAVE, p_id: id, p_dispensada: sim }); await recarregar(); toast(sim ? 'Aula dispensada' : 'Aula restaurada'); }
   catch(e){ toast('Erro: ' + e.message); }
 }
+function caixaData(datas){
+  datas = [...new Set((datas || []).filter(Boolean))].sort();
+  if (!datas.length) return '<b>•</b>';
+  const ps = datas.map(dataPartes);
+  const meses = [...new Set(ps.map(p => MESES[p.m - 1]))];
+  const dias = ps.map(p => p.d).join(' · ');
+  const tam = datas.length === 1 ? '' : datas.length === 2 ? ' style="font-size:1.15rem"' : ' style="font-size:.95rem"';
+  return `<b${tam}>${dias}</b><span>${meses.length > 1 ? meses[0] + '–' + meses[meses.length - 1] : meses[0]}</span>`;
+}
 function cartaoAula(a){
-  const p = dataPartes(a.data);
+  const p = dataPartes([a.data, ...D.aulas.filter(c => c.continuacao_de === a.id).map(c => c.data)].filter(Boolean).sort().pop() || a.data);
   const dest = a.para_todos ? D.alunos.filter(x => x.ativo) : a.alunos.map(alunoPor).filter(Boolean);
   return `<div class="aula ${a.publicada?'':'rasc'}">
     <div class="aula-top">
-      <div class="data-box"${a.dica?' style="background:var(--azul-claro)"':a.extra?' style="background:var(--amarelo)"':''}>${a.dica?'<b>🎬</b><span>tip</span>':a.extra?'<b>⭐</b><span>'+(p?p.d+' '+MESES[p.m-1]:'extra')+'</span>':p?`<b>${p.d}</b><span>${MESES[p.m-1]}</span>`:'<b>•</b>'}</div>
+      <div class="data-box"${a.dica?' style="background:var(--azul-claro)"':a.extra?' style="background:var(--amarelo)"':''}>${a.dica?'<b>🎬</b><span>tip</span>':a.extra?'<b>⭐</b><span>'+(p?p.d+' '+MESES[p.m-1]:'extra')+'</span>':caixaData([a.data, ...D.aulas.filter(c => c.continuacao_de === a.id).map(c => c.data)])}</div>
       <div class="aula-info">
         <h3>${esc(a.titulo)}</h3>
         ${a.descricao?`<p>${esc(a.descricao)}</p>`:''}
-        <div class="chips">${a.para_todos ? '<span class="chip agenda">📢 Todos os alunos</span>' : dest.map(x => `<span class="chip">${esc(x.nome)}</span>`).join('')}${a.origem==='agenda'&&a.inicio?`<span class="chip agenda">📅 da agenda · ${quando(a.inicio)}</span>`:''}${a.publicada?'':'<span class="chip rasc">rascunho (aluno não vê)</span>'}${a.dispensada?'<span class="chip disp">dispensada</span>':''}</div>
+        <div class="chips">${a.para_todos ? '<span class="chip agenda">📢 Todos os alunos</span>' : dest.map(x => `<span class="chip">${esc(x.nome)}</span>`).join('')}${a.origem==='agenda'&&a.inicio?`<span class="chip agenda">📅 da agenda · ${quando(a.inicio)}</span>`:''}${a.publicada?'':'<span class="chip rasc">rascunho (aluno não vê)</span>'}${a.dispensada?'<span class="chip disp">dispensada</span>':''}${D.aulas.filter(c => c.continuacao_de === a.id).length ? `<span class="chip cont" style="cursor:default">📅 ${[a.data, ...D.aulas.filter(c => c.continuacao_de === a.id).map(c => c.data)].filter(Boolean).sort().map(d => d.split('-').reverse().slice(0,2).join('/')).join(' · ')}</span>` + D.aulas.filter(c => c.continuacao_de === a.id).map(c => `<button class="chip cont" title="Tirar esta data deste material (a aula volta para Aguardando materiais)" onclick="desfazerContinuacao('${c.id}')">✕ ${c.data ? c.data.split('-').reverse().slice(0,2).join('/') : ''}</button>`).join('') : ''}</div>
       </div>
       <div class="acoes">
         ${a.dispensada ? `<button class="btn claro peq" onclick="dispensar('${a.id}', false)">↺ Restaurar</button>` : `
@@ -574,6 +658,14 @@ function abrirModalAula(id, op){
   document.getElementById('f-desc').value = a ? (a.descricao||'') : (op.descricao || '');
   document.getElementById('f-pub').checked = a ? a.publicada : true;
   const sel = a ? a.alunos : op.aluno ? [op.aluno] : (S.filtro ? [S.filtro] : []);
+  // outras aulas (pendentes ou já ligadas a este material) dos mesmos alunos
+  const ligadas = a ? D.aulas.filter(c => c.continuacao_de === a.id) : [];
+  const livres = a && !a.extra && !a.continuacao_de ? D.aulas.filter(c => c.id !== a.id && pendente(c) && c.alunos.some(x => a.alunos.includes(x))) : [];
+  const opDatas = [...ligadas, ...livres].sort((x, y) => (x.data || '').localeCompare(y.data || ''));
+  S.datasAntes = ligadas.map(c => c.id);
+  document.getElementById('c-datas').hidden = !opDatas.length;
+  document.getElementById('f-datas').innerHTML = (a && opDatas.length ? `<label class="check on" style="opacity:.75;cursor:default"><input type="checkbox" checked disabled>📅 ${a.data ? a.data.split('-').reverse().slice(0,2).join('/') : 'esta aula'} (esta)</label>` : '')
+    + opDatas.map(c => { const on = S.datasAntes.includes(c.id); return `<label class="check ${on?'on':''}"><input type="checkbox" value="${c.id}" ${on?'checked':''} onchange="this.parentElement.classList.toggle('on',this.checked)">📅 ${c.data ? c.data.split('-').reverse().slice(0,2).join('/') : ''}${c.inicio ? ' · ' + new Date(c.inicio).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}) : ''}</label>`; }).join('');
   document.getElementById('f-alunos').innerHTML = D.alunos.filter(x => x.ativo || sel.includes(x.id)).map(x => `
     <label class="check ${sel.includes(x.id)?'on':''}"><input type="checkbox" value="${x.id}" ${sel.includes(x.id)?'checked':''}
       onchange="this.parentElement.classList.toggle('on',this.checked)">${esc(x.nome)}${x.turma?` <small style="opacity:.7">(${esc(x.turma)})</small>`:''}</label>`).join('');
@@ -613,7 +705,7 @@ function addLink(){
 function desenharFila(){
   document.getElementById('f-fila').innerHTML = S.fila.map((it,i) => `
     <div class="fila-item"><span>${ICONES[it.tipo]}</span><input value="${esc(it.nome)}" oninput="S.fila[${i}].nome=this.value">
-      <small>${it.file ? 'novo · '+tamanho(it.file.size) : 'novo link'}</small><button class="x" onclick="S.fila.splice(${i},1);desenharFila()">✕</button></div>`).join('');
+      <small>${it.copia ? 'cópia de “' + esc(it.origem) + '”' : it.file ? 'novo · '+tamanho(it.file.size) : 'novo link'}</small><button class="x" onclick="S.fila.splice(${i},1);desenharFila()">✕</button></div>`).join('');
 }
 function lerArquivo(file, comoTexto){
   return new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = erro;
@@ -635,10 +727,20 @@ async function salvarAula(){
       p_publicada: document.getElementById('f-pub').checked, p_alunos: paraTodos ? [] : alunos, p_extra: !!S.editExtra, p_para_todos: paraTodos, p_dica: !!S.editDica });
     S.editAula = id;
     const enviou = S.fila.length > 0;
+    // datas (aulas) ligadas a este material
+    const marcadas = [...document.querySelectorAll('#f-datas input:not([disabled])')].filter(i => i.checked).map(i => i.value);
+    for (const c of marcadas) if (!(S.datasAntes || []).includes(c)) await rpc('sm_prof_continuar', { p_chave: CHAVE, p_id: c, p_de: id });
+    for (const c of (S.datasAntes || [])) if (!marcadas.includes(c)) await rpc('sm_prof_continuar', { p_chave: CHAVE, p_id: c, p_de: null });
     while (S.fila.length) {
       const it = S.fila[0];
       prog.textContent = `Enviando "${it.nome}"…`;
       let conteudo = null;
+      if (it.copia) {
+        const nid = await rpc('sm_prof_copiar_arquivo', { p_chave: CHAVE, p_aula_id: id, p_arquivo_id: it.copia });
+        const orig = (acharArquivo(it.copia) || {}).f;
+        if (orig && it.nome.trim() && it.nome.trim() !== orig.nome) await rpc('sm_prof_renomear_arquivo', { p_chave: CHAVE, p_id: nid, p_nome: it.nome });
+        S.fila.shift(); desenharFila(); continue;
+      }
       if (it.file) conteudo = await lerArquivo(it.file, it.tipo === 'html');
       await rpc('sm_prof_add_arquivo', { p_chave: CHAVE, p_aula_id: id, p_nome: it.nome, p_tipo: it.tipo,
         p_mime: it.file ? (it.file.type || null) : null, p_conteudo: conteudo, p_url: it.url || null,

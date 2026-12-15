@@ -105,7 +105,7 @@ textarea,input,select{font-family:inherit;color:inherit}
 .lista{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .card{background:var(--branco);border-radius:var(--raio);padding:18px 20px;box-shadow:var(--sombra);border:1.5px solid transparent;text-align:left;width:100%;display:flex;gap:16px;align-items:center;transition:.2s}
 .card:hover{border-color:var(--rosa);transform:translateY(-2px)}
-.data-box{flex:none;width:62px;height:66px;border-radius:14px;background:var(--rosa-claro);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--rosa-texto)}
+.data-box{flex:none;min-width:62px;width:auto;padding:0 8px;height:66px;white-space:nowrap;border-radius:14px;background:var(--rosa-claro);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--rosa-texto)}
 .data-box b{font-family:'Fraunces',serif;font-size:1.5rem;line-height:1;color:var(--azul)}
 .data-box span{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em}
 .card-info{flex:1;min-width:0}
@@ -181,7 +181,7 @@ textarea,input,select{font-family:inherit;color:inherit}
 @media (max-width:560px){
   .ola h1{font-size:1.45rem}
   .card{padding:14px}
-  .data-box{width:54px;height:58px}
+  .data-box{min-width:54px;width:auto;height:58px}
   .v-btn.opc{display:none}
   .abas{flex-wrap:wrap;justify-content:center;gap:6px}
   .aba{flex:1 1 30%;max-width:calc(33.333% - 4px);font-size:.9rem;padding:11px 4px;gap:4px;white-space:nowrap}
@@ -301,6 +301,17 @@ function render(){
 
 const novosExtras = () => D.aulas.filter(a => a.extra && !a.dica && a.arquivos.some(f => !f.aberto)).length;
 const novasTips = () => D.aulas.filter(a => a.dica && a.arquivos.some(f => !f.aberto)).length;
+function caixaData(datas){
+  datas = [...new Set((datas || []).filter(Boolean))].sort();
+  if (!datas.length) return '<b>•</b>';
+  const ps = datas.map(dataPartes);
+  const meses = [...new Set(ps.map(p => MESES[p.m - 1]))];
+  const dias = ps.map(p => p.d).join(' · ');
+  const tam = datas.length === 1 ? '' : datas.length === 2 ? ' style="font-size:1.15rem"' : ' style="font-size:.95rem"';
+  return `<b${tam}>${dias}</b><span>${meses.length > 1 ? meses[0] + '–' + meses[meses.length - 1] : meses[0]}</span>`;
+}
+const ddmm = d => d ? d.split('-').reverse().slice(0,2).join('/') : '';
+const datasDe = a => [a.data, ...(a.tambem || [])].filter(Boolean).sort();
 function telaLista(aba){
   const extras = aba === 'extras', tips = aba === 'tips';
   const lista = D.aulas.filter(a => tips ? a.dica : extras ? (a.extra && !a.dica) : !a.extra);
@@ -309,13 +320,14 @@ function telaLista(aba){
     ? `<div class="vazio"><div class="grande">⭐</div><b>Nenhum material extra ainda.</b><br>Quer praticar algo a mais? Abra uma aula, escreva na conversa com “🔁 Quero reforçar” e a teacher prepara para você!</div>`
     : `<div class="vazio"><div class="grande">🌱</div><b>Ainda não tem materiais aqui.</b><br>Depois da sua próxima aula, eles aparecem nesta página!</div>`;
   return `<div class="lista">` + lista.map(a => {
-    const p = dataPartes(a.data);
+    const ds = datasDe(a); const p = dataPartes(ds[ds.length - 1] || a.data);
     const novos = a.arquivos.filter(f => !f.aberto).length;
     const msgs = naoLidas(a.id);
     return `<button class="card" onclick="abrirAula('${a.id}')">
-      <div class="data-box"${a.dica?' style="background:var(--azul-claro)"':a.extra?' style="background:var(--amarelo)"':''}>${a.dica ? '<b>🎬</b><span>tip</span>' : a.extra ? '<b>⭐</b><span>extra</span>' : p ? `<b>${p.d}</b><span>${MESES[p.m-1]}</span>` : '<b>•</b>'}</div>
+      <div class="data-box"${a.dica?' style="background:var(--azul-claro)"':a.extra?' style="background:var(--amarelo)"':''}>${a.dica ? '<b>🎬</b><span>tip</span>' : a.extra ? '<b>⭐</b><span>extra</span>' : caixaData(ds)}</div>
       <div class="card-info">
         <h3>${esc(a.titulo)}</h3>
+        ${!a.extra && ds.length > 1 ? `<p style="color:var(--rosa-texto);font-weight:800">📅 ${ds.map(ddmm).join(' · ')}</p>` : ''}
         ${a.descricao ? `<p>${esc(a.descricao)}</p>` : ''}
         <div class="tags">
           <span class="tag">${a.arquivos.length} ${a.arquivos.length===1?'material':'materiais'}</span>
@@ -335,7 +347,7 @@ function telaAula(a){
   return `
   <button class="voltar" onclick="voltarLista()">← ${a.dica ? 'Todas as Teacher Tips' : a.extra ? 'Todos os extras' : 'Todas as aulas'}</button>
   <div class="det-topo">
-    <div class="det-data">${a.dica ? '🎬 Teacher Tip' : a.extra ? '⭐ Material extra' + (a.data ? ' · ' + dataLonga(a.data) : '') : '📅 ' + dataLonga(a.data)}</div>
+    <div class="det-data">${a.dica ? '🎬 Teacher Tip' : a.extra ? '⭐ Material extra' + (a.data ? ' · ' + dataLonga(a.data) : '') : datasDe(a).length > 1 ? '📅 Aulas de ' + datasDe(a).map(ddmm).join(' · ') : '📅 ' + dataLonga(a.data)}</div>
     <h2>${esc(a.titulo)}</h2>
     ${a.descricao ? `<div class="nota">${esc(a.descricao)}</div>` : ''}
   </div>
