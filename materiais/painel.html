@@ -348,7 +348,9 @@ const pendente = a => a.origem === 'agenda' && !a.dispensada && !a.arquivos.leng
 async function rpc(fn, params){
   const h = { 'Content-Type':'application/json', apikey: SUPABASE_KEY };
   if (SUPABASE_KEY.startsWith('eyJ')) h.Authorization = 'Bearer ' + SUPABASE_KEY;
-  const r = await fetch(SUPABASE_URL.replace(/\/+$/,'') + '/rest/v1/rpc/' + fn, { method:'POST', headers:h, body: JSON.stringify(params || {}) });
+  let r;
+  try { r = await fetch(SUPABASE_URL.replace(/\/+$/,'') + '/rest/v1/rpc/' + fn, { method:'POST', headers:h, body: JSON.stringify(params || {}) }); }
+  catch(e){ throw new Error('Sem conexão com o servidor. Confira a internet e tente de novo.'); }
   const t = await r.text(); let d = null;
   try { d = t ? JSON.parse(t) : null } catch(e) { d = t }
   if (!r.ok) throw new Error((d && d.message) || ('Erro ' + r.status));
@@ -376,7 +378,7 @@ function enviarConvite(id){
 }
 async function salvarWhats(id, valor){
   try { await rpc('sm_prof_whatsapp', { p_chave: CHAVE, p_id: id, p_whatsapp: valor }); await recarregar(); toast('WhatsApp salvo ✅'); }
-  catch(e){ toast('Erro: ' + e.message); }
+  catch(e){ toast('Erro: ' + msgErro(e)); }
 }
 const linkAluno = t => location.origin + location.pathname.replace(/[^/]*$/, '') + (window.BLOOM_PAGINA_ALUNO || '') + '?a=' + t;
 const naoLidas = alunoId => D.recados.filter(m => m.autor==='aluno' && !m.lido && (!alunoId || m.aluno_id===alunoId)).length;
@@ -522,17 +524,17 @@ async function salvarNota(){
   try {
     await rpc('sm_prof_salvar_nota', { p_chave: CHAVE, p_id: S.editNota || null, p_texto: t, p_prazo: document.getElementById('nt-prazo').value || null, p_alunos: alunos });
     toast(S.editNota ? 'Lembrete atualizado' : 'Lembrete postado! 📌'); S.editNota = null; await recarregar();
-  } catch(e){ toast('Erro: ' + e.message); b.disabled = false; }
+  } catch(e){ toast('Erro: ' + msgErro(e)); b.disabled = false; }
 }
 async function excluirNota(id){
   if (!confirm('Apagar este lembrete (e os comentários dele)?')) return;
-  try { await rpc('sm_prof_excluir_nota', { p_chave: CHAVE, p_id: id }); await recarregar(); toast('Lembrete apagado'); } catch(e){ toast('Erro: ' + e.message); }
+  try { await rpc('sm_prof_excluir_nota', { p_chave: CHAVE, p_id: id }); await recarregar(); toast('Lembrete apagado'); } catch(e){ toast('Erro: ' + msgErro(e)); }
 }
 function comentariosNota(alunoId, notaId){ S.notaResp = notaId; S.conversa = alunoId; irAba('recados'); }
 async function mudarDesde(v){
   if (!v) return;
   try { await rpc('sm_prof_vincular_desde', { p_chave: CHAVE, p_data: v }); await recarregar(); toast('Pronto! Aulas da agenda desde ' + v.split('-').reverse().join('/') + ' 📅'); }
-  catch(e){ toast('Erro: ' + e.message); recarregar().catch(()=>{}); }
+  catch(e){ toast('Erro: ' + msgErro(e)); recarregar().catch(()=>{}); }
 }
 /* ---------- escolher uma aula (continuação / copiar material) ---------- */
 let ESC = { opcoes: [], ao: null };
@@ -561,12 +563,12 @@ function escolherContinuacao(pendId){
   if (!opcoes.length) return toast('Este aluno ainda não tem outra aula com material para continuar.');
   abrirEscolha('🔁 Mesmo material de outra aula', `Qual material vocês usaram na aula de ${pend.data ? pend.data.split('-').reverse().join('/') : ''} (${nomesDe(pend)})? O aluno continua de onde parou, com as respostas guardadas.`, opcoes, async o => {
     try { await rpc('sm_prof_continuar', { p_chave: CHAVE, p_id: pendId, p_de: o.id }); await recarregar(); toast('Marcado como continuação de “' + o.titulo + '” 🔁'); }
-    catch(e){ toast('Erro: ' + e.message); }
+    catch(e){ toast('Erro: ' + msgErro(e)); }
   });
 }
 async function desfazerContinuacao(id){
   if (!confirm('Desfazer a continuação? A aula volta para “Aguardando materiais”.')) return;
-  try { await rpc('sm_prof_continuar', { p_chave: CHAVE, p_id: id, p_de: null }); await recarregar(); toast('Continuação desfeita'); } catch(e){ toast('Erro: ' + e.message); }
+  try { await rpc('sm_prof_continuar', { p_chave: CHAVE, p_id: id, p_de: null }); await recarregar(); toast('Continuação desfeita'); } catch(e){ toast('Erro: ' + msgErro(e)); }
 }
 function escolherCopia(){
   const opcoes = D.aulas.filter(a => a.id !== S.editAula && a.arquivos.length)
@@ -583,7 +585,7 @@ function escolherCopia(){
 }
 async function dispensar(id, sim){
   try { await rpc('sm_prof_dispensar', { p_chave: CHAVE, p_id: id, p_dispensada: sim }); await recarregar(); toast(sim ? 'Aula dispensada' : 'Aula restaurada'); }
-  catch(e){ toast('Erro: ' + e.message); }
+  catch(e){ toast('Erro: ' + msgErro(e)); }
 }
 function caixaData(datas){
   datas = [...new Set((datas || []).filter(Boolean))].sort();
@@ -708,9 +710,13 @@ function desenharFila(){
       <small>${it.copia ? 'cópia de “' + esc(it.origem) + '”' : it.file ? 'novo · '+tamanho(it.file.size) : 'novo link'}</small><button class="x" onclick="S.fila.splice(${i},1);desenharFila()">✕</button></div>`).join('');
 }
 function lerArquivo(file, comoTexto){
-  return new Promise((ok, erro) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = erro;
-    comoTexto ? r.readAsText(file) : r.readAsDataURL(file); });
+  return new Promise((ok, erro) => {
+    const falhou = () => erro(new Error(`Não consegui ler o arquivo “${file.name}”. Tire ele da lista (✕) e escolha de novo clicando no quadrado, pela pasta onde ele está salvo (não pela barra de downloads do navegador).`));
+    try { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = falhou; r.onabort = falhou;
+      comoTexto ? r.readAsText(file) : r.readAsDataURL(file); } catch(e){ falhou(); }
+  });
 }
+const msgErro = e => (e && (e.message || e.type)) || String(e || 'erro desconhecido');
 async function salvarAula(){
   if (document.getElementById('f-link-url').value.trim()) addLink();
   const titulo = document.getElementById('f-titulo').value.trim();
@@ -750,8 +756,10 @@ async function salvarAula(){
     if (enviou) rpc('sm_prof_avisar', { p_chave: CHAVE, p_aula_id: id }).catch(()=>{});
     fecharModal('m-aula'); await recarregar(); toast(S.editDica ? 'Teacher Tip postada! 🎬' : S.editExtra ? 'Material extra postado! ⭐' : 'Aula salva! 🌸');
   } catch(e){
-    prog.textContent = ''; btn.disabled = false;
-    toast('Erro: ' + e.message); await recarregar().catch(()=>{});
+    btn.disabled = false;
+    const m = msgErro(e);
+    prog.innerHTML = `<span style="color:var(--vermelho)">⚠️ ${esc(m)}</span>`;
+    toast('Não deu para salvar. Veja o aviso na janela.'); await recarregar().catch(()=>{});
   }
 }
 async function renomear(id, nome){ try { await rpc('sm_prof_renomear_arquivo', { p_chave: CHAVE, p_id: id, p_nome: nome }); await recarregar(); toast('Nome atualizado'); } catch(e){ toast('Erro: '+e.message); } }
@@ -801,7 +809,7 @@ async function enviarComentario(){
   try {
     await rpc('sm_prof_enviar', { p_chave: CHAVE, p_aluno_id: comentando.aluno, p_aula_id: null, p_texto: t.value, p_arquivo_id: comentando.arquivo, p_nota_id: null });
     t.value = ''; toast('Comentário enviado 💌'); recarregar().catch(()=>{});
-  } catch(e){ toast('Erro: ' + e.message); }
+  } catch(e){ toast('Erro: ' + msgErro(e)); }
   b.disabled = false;
 }
 async function verMaterial(id, alunoId){
@@ -870,7 +878,7 @@ async function novoAluno(){
   const n = document.getElementById('n-nome'), o = document.getElementById('n-obs');
   if (!n.value.trim()) { n.focus(); return; }
   try { await rpc('sm_prof_salvar_aluno', { p_chave: CHAVE, p_id: null, p_nome: n.value, p_ativo: true, p_observacao: o.value }); await recarregar(); toast('Aluno adicionado! Copie o link dele 🌸'); }
-  catch(e){ toast('Erro: ' + e.message); }
+  catch(e){ toast('Erro: ' + msgErro(e)); }
 }
 function copiar(t){
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Link copiado! ✅'))
@@ -886,7 +894,7 @@ async function salvarEdicaoAluno(){
   try { await rpc('sm_prof_salvar_aluno', { p_chave: CHAVE, p_id: S.editAluno, p_nome: document.getElementById('e-nome').value,
       p_ativo: document.getElementById('e-ativo').checked, p_observacao: document.getElementById('e-obs').value });
     fecharModal('m-aluno'); await recarregar(); toast('Salvo!'); }
-  catch(e){ toast('Erro: ' + e.message); }
+  catch(e){ toast('Erro: ' + msgErro(e)); }
 }
 async function novoLink(id){
   if (!confirm('Gerar um link novo? O link antigo deste aluno para de funcionar.')) return;
@@ -955,7 +963,7 @@ async function enviarRecado(){
   const nota = sel.startsWith('n:') ? sel.slice(2) : null;
   try { await rpc('sm_prof_enviar', { p_chave: CHAVE, p_aluno_id: S.conversa, p_aula_id: nota ? null : (sel || null), p_texto: t.value, p_arquivo_id: null, p_nota_id: nota });
     await recarregar(); toast('Recado enviado 💌'); }
-  catch(e){ b.disabled = false; toast('Erro: ' + e.message); }
+  catch(e){ b.disabled = false; toast('Erro: ' + msgErro(e)); }
 }
 async function apagarRecado(id){
   if (!confirm('Apagar esta mensagem?')) return;
@@ -1071,7 +1079,7 @@ async function ativarPush(){
   if (PUSH.estado === 'bloqueado') { dicaApp = 'bloq'; return desenharApp(); }
   if (PUSH.estado === 'ativo') {
     if (!confirm('Desativar os avisos neste aparelho?')) return;
-    try { const j = PUSH.sub.toJSON(); await rpc('sm_prof_push_remover', { p_chave: CHAVE, p_endpoint: j.endpoint }); await PUSH.sub.unsubscribe(); toast('Avisos desativados'); } catch(e){ toast('Erro: ' + e.message); }
+    try { const j = PUSH.sub.toJSON(); await rpc('sm_prof_push_remover', { p_chave: CHAVE, p_endpoint: j.endpoint }); await PUSH.sub.unsubscribe(); toast('Avisos desativados'); } catch(e){ toast('Erro: ' + msgErro(e)); }
     return checarPush();
   }
   try {
