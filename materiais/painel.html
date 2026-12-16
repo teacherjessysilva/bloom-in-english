@@ -305,6 +305,74 @@ input,textarea,select{font-family:inherit;color:inherit;font-size:.95rem}
 .chip.cont{background:#e7f0ff;color:#2d5bb8;cursor:pointer;border:0;font-family:inherit}
 </style>
 
+<!-- Modal da semana (história + missões) -->
+<div class="fundo-modal" id="m-semana">
+  <div class="modal" style="max-width:760px">
+    <h2 id="ms-tit">🎯 Nova história</h2>
+    <div class="dois">
+      <div class="campo"><label>Título da história</label><input type="text" id="ms-titulo" placeholder="Ex.: The Lost Suitcase"></div>
+      <div class="campo"><label>Semana (escolha qualquer dia dela)</label><input type="date" id="ms-inicio"></div>
+    </div>
+    <div class="campo"><label>A história é…</label>
+      <div class="checks" style="margin-bottom:10px">
+        <label class="check" id="ms-t-texto"><input type="radio" name="ms-tipo" value="texto" onchange="tipoHist()">✍️ Escrever aqui</label>
+        <label class="check on" id="ms-t-pdf"><input type="radio" name="ms-tipo" value="pdf" checked onchange="tipoHist()">📄 Arquivo (PDF ou HTML)</label>
+        <label class="check" id="ms-t-link"><input type="radio" name="ms-tipo" value="link" onchange="tipoHist()">🎬 Vídeo (link)</label>
+      </div>
+      <div id="ms-hist-atual" style="font-size:.88rem;font-weight:700;color:var(--cinza);margin-bottom:6px"></div>
+      <div id="ms-box-pdf"><input type="file" id="ms-hist" accept=".pdf,.html,.htm,image/*"></div>
+      <div id="ms-box-texto" style="display:none"><textarea id="ms-texto" style="width:100%;min-height:180px;border:1.5px solid var(--linha);border-radius:12px;padding:12px;font-size:.95rem;line-height:1.55;resize:vertical" placeholder="Escreva ou cole a história aqui. Para dividir em partes, escreva uma linha só com: Part 1 / Part 2"></textarea>
+        <div style="font-size:.8rem;color:var(--cinza);margin-top:4px">Fica bem leve. Linhas “Part 1” e “Part 2” viram títulos.</div></div>
+      <div id="ms-box-link" style="display:none"><input type="text" id="ms-link" placeholder="Cole o link do YouTube, Instagram ou TikTok">
+        <div style="font-size:.8rem;color:var(--cinza);margin-top:4px">Ótimo para listening e shadowing: o vídeo toca dentro da página do aluno.</div></div>
+    </div>
+    <div class="campo"><label>Para quem?</label>
+      <div style="font-size:.82rem;color:var(--cinza);margin:-2px 0 8px">Só quem você marcar recebe esta história e estas missões. Para outro aluno ter uma história diferente na mesma semana, é só criar outra história para ele.</div>
+      <div class="checks" id="ms-alunos"></div>
+      <label class="toggle" style="margin-top:10px"><input type="checkbox" id="ms-todos" onchange="document.getElementById('ms-alunos').style.display=this.checked?'none':''"> 📢 Todos os alunos</label></div>
+    <div class="campo"><label>🎯 Missões</label>
+      <div style="font-size:.82rem;color:var(--cinza);margin:-2px 0 8px">Uma por dia útil até a próxima aula (nunca no dia da aula). Quem tem 2 aulas na semana faz as missões da <b>parte 1</b> antes da 1ª aula e as da <b>parte 2</b> entre as aulas. Para quem tem 1 aula, vale tudo em sequência.</div>
+      <div id="ms-missoes" style="display:grid;gap:8px"></div>
+      <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">
+        <button class="btn claro peq" onclick="addMissao()">+ Missão</button>
+        <select id="ms-copiar" onchange="copiarMissoes(this.value);this.value=''" style="border:1.5px solid var(--linha);border-radius:10px;padding:7px 10px;font-weight:700;background:#fff;max-width:100%"></select>
+      </div>
+    </div>
+    <div class="rodape-modal">
+      <span class="progresso" id="ms-prog"></span>
+      <button class="btn claro" onclick="fecharModal('m-semana')">Cancelar</button>
+      <button class="btn rosa" id="ms-salvar" onclick="salvarSemana()">Salvar</button>
+    </div>
+  </div>
+</div>
+<div class="fundo-modal" id="m-resp" onclick="if(event.target===this)fecharModal('m-resp')">
+  <div class="modal" style="max-width:520px"><h2 id="mr-tit"></h2><div id="mr-corpo" style="white-space:pre-wrap;line-height:1.55"></div>
+    <div class="rodape-modal"><button class="btn claro" onclick="fecharModal('m-resp')">Fechar</button></div></div>
+</div>
+<style>
+.mis-ed{display:grid;grid-template-columns:auto 1fr auto auto auto;gap:8px;align-items:start;background:var(--fundo);border:1.5px solid var(--linha);border-radius:12px;padding:8px}
+.mis-ed select,.mis-ed textarea{border:1.5px solid var(--linha);border-radius:10px;padding:8px;background:#fff;font-size:.88rem}
+.mis-ed textarea{min-height:52px;resize:vertical;width:100%}
+.mis-ed b{font-size:.85rem;padding-top:9px}
+.anexo-ed{grid-column:2/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.82rem}
+.anexo-ed small{color:var(--cinza);font-weight:700;margin-right:6px}
+.anexo-ed .ax-link{flex:1;min-width:200px;border:1.5px solid var(--linha);border-radius:10px;padding:7px 10px;background:#fff}
+@media (max-width:640px){ .mis-ed{grid-template-columns:1fr 1fr} .mis-ed textarea{grid-column:1/-1} }
+.sem-card{background:var(--branco);border-radius:var(--raio);box-shadow:var(--sombra);padding:18px 20px;margin-bottom:14px}
+.sem-card h3{font-family:'Fraunces',serif;font-size:1.3rem}
+.quadro{width:100%;border-collapse:separate;border-spacing:0 6px}
+.quadro th{font-size:.78rem;color:var(--cinza);text-align:left;padding:0 8px;font-weight:800}
+.quadro td{background:var(--branco);padding:10px 8px;vertical-align:middle}
+.quadro tr td:first-child{border-radius:12px 0 0 12px} .quadro tr td:last-child{border-radius:0 12px 12px 0}
+.cel{display:inline-flex;flex-direction:column;align-items:center;min-width:52px;padding:5px 6px;border-radius:10px;font-size:.7rem;font-weight:800;color:var(--cinza);background:#f3f3f6;border:0;font-family:inherit}
+.cel b{font-size:1rem}
+.cel.feita{background:var(--verde-claro);color:var(--verde);cursor:pointer}
+.cel.atras{background:#fde8ea;color:var(--vermelho)}
+.cel.hoje{background:var(--amarelo);color:#8a6400}
+.bt-contou{padding:6px 10px;border-radius:10px;font-weight:800;font-size:.78rem;background:#f3f3f6;color:var(--cinza)}
+.bt-contou.on{background:var(--verde);color:#fff}
+</style>
+
 <!-- Modal de aluno -->
 <div class="fundo-modal" id="m-aluno">
   <div class="modal" style="max-width:460px">
@@ -390,7 +458,7 @@ async function iniciar(){
   const daUrl = new URLSearchParams(location.search).get('k');
   CHAVE = daUrl || lerChave();
   if (!CHAVE) return telaLogin();
-  try { D = await rpc('sm_prof_dados', { p_chave: CHAVE }); guardarChave(CHAVE); render(); }
+  try { D = await dadosProf(); guardarChave(CHAVE); render(); }
   catch(e){ telaLogin(e.message); }
 }
 function telaLogin(erro){
@@ -400,7 +468,12 @@ function telaLogin(erro){
     <input id="chave" placeholder="Sua chave secreta"><button class="btn rosa" onclick="entrar()">Entrar</button></div>`;
 }
 function entrar(){ const k = document.getElementById('chave').value.trim(); if (k) { CHAVE = k; guardarChave(k); iniciar().then(() => checarPush()); } }
-async function recarregar(){ D = await rpc('sm_prof_dados', { p_chave: CHAVE }); render(); }
+async function dadosProf(){
+  const [d, m] = await Promise.all([rpc('sm_prof_dados', { p_chave: CHAVE }), rpc('sm_prof_missions', { p_chave: CHAVE }).catch(() => null)]);
+  d.semanas = m ? m.semanas || [] : []; d.semana_quadro = m ? m.semana_quadro || [] : []; d.hoje = m ? m.hoje : new Date().toISOString().slice(0, 10);
+  return d;
+}
+async function recarregar(){ D = await dadosProf(); render(); }
 
 /* ---------- render ---------- */
 function render(){
@@ -411,13 +484,14 @@ function render(){
   desenharApp();
   let h = `<div class="abas">
     <button class="aba ${S.aba==='aulas'?'ativa':''}" onclick="irAba('aulas')">📚 Aulas e materiais</button>
+    <button class="aba ${S.aba==='semana'?'ativa':''}" onclick="irAba('semana')">🎯 Missions</button>
     <button class="aba ${S.aba==='extras'?'ativa':''}" onclick="irAba('extras')">⭐ Extras</button>
     <button class="aba ${S.aba==='tips'?'ativa':''}" onclick="irAba('tips')">🎬 Tips</button>
     <button class="aba ${S.aba==='notas'?'ativa':''}" onclick="irAba('notas')">📌 Lembretes</button>
     <button class="aba ${S.aba==='alunos'?'ativa':''}" onclick="irAba('alunos')">👩‍🎓 Alunos e links</button>
     <button class="aba ${S.aba==='recados'?'ativa':''}" onclick="irAba('recados')">💬 Recados ${nl?`<span class="badge">${nl}</span>`:''}</button>
   </div>`;
-  h += S.aba==='aulas' ? telaAulas() : S.aba==='extras' ? telaExtras() : S.aba==='tips' ? telaTips() : S.aba==='notas' ? telaNotas() : S.aba==='alunos' ? telaAlunos() : telaRecados();
+  h += S.aba==='semana' ? telaSemana() : S.aba==='aulas' ? telaAulas() : S.aba==='extras' ? telaExtras() : S.aba==='tips' ? telaTips() : S.aba==='notas' ? telaNotas() : S.aba==='alunos' ? telaAlunos() : telaRecados();
   document.getElementById('app').innerHTML = h;
   const box = document.querySelector('.msgs'); if (box) box.scrollTop = box.scrollHeight;
 }
@@ -462,6 +536,180 @@ function telaAulas(){
   if (!lista.length) return h + `<div class="vazio">Nenhuma aula com materiais${S.filtro?' para este aluno':''} ainda.</div>`;
   return h + `<div class="aulas">` + lista.map(cartaoAula).join('') + `</div>`;
 }
+/* ---------- 📖 Semana (história + missões) ---------- */
+const DSEMP = ['dom','seg','ter','qua','qui','sex','sáb'];
+const fmtD = d => { const [y,m,dd] = d.split('-').map(Number); return DSEMP[new Date(y, m-1, dd).getDay()] + ' ' + d.split('-').reverse().slice(0,2).join('/'); };
+function semanasLista(){
+  const m = {}; (D.semanas || []).forEach(s => { (m[s.inicio] = m[s.inicio] || []).push(s); });
+  return Object.keys(m).sort().reverse().map(k => ({ inicio: k, hist: m[k] }));
+}
+function telaSemana(){
+  const lista = semanasLista();
+  if (S.semanaSel && !lista.some(w => w.inicio === S.semanaSel)) { const s = (D.semanas || []).find(x => x.id === S.semanaSel); S.semanaSel = s ? s.inicio : null; }
+  let h = `<div class="barra">${lista.length ? `<select onchange="S.semanaSel=this.value;render()">${lista.map(w => `<option value="${w.inicio}" ${S.semanaSel===w.inicio?'selected':''}>📅 Semana de ${fmtD(w.inicio)} · ${w.hist.length} ${w.hist.length > 1 ? 'histórias' : 'história'}</option>`).join('')}</select>` : ''}
+    <span class="esp"></span><button class="btn rosa" onclick="abrirSemana()">+ Nova história</button></div>`;
+  if (!lista.length) return h + `<div class="vazio">🎯 Nenhuma história montada ainda. Clique em <b>+ Nova história</b>, coloque a história (texto, PDF, HTML ou vídeo), escolha os alunos e escreva as missões.</div>`;
+  const w = lista.find(x => x.inicio === S.semanaSel) || lista[0]; S.semanaSel = w.inicio;
+  const ocupados = w.hist.flatMap(s => s.para_todos ? D.alunos.map(a => a.id) : s.alunos);
+  const sem = D.alunos.filter(a => a.ativo && !ocupados.includes(a.id));
+  h += w.hist.map(s => cardHistoria(s)).join('');
+  if (sem.length) h += `<div style="font-size:.85rem;color:var(--cinza);margin:4px 2px 0">Sem missions nesta semana: ${sem.map(a => esc(a.nome.split(' ')[0])).join(', ')}</div>`;
+  return h + `<div style="font-size:.82rem;color:var(--cinza);margin-top:10px">✅ feita (clique para ver a resposta) · ✨ liberada hoje · ⚠️ ficou pra trás · 🔒 ainda não liberou</div>`;
+}
+const ICO_RESP = { audio: '🎤 áudio', escrita: '✍️ escrita', livre: '🎤 ou ✍️' };
+function cardHistoria(s){
+  const quadro = (D.semana_quadro || []).filter(q => q.semana_id === s.id);
+  const hoje = D.hoje;
+  const aberta = S.verMissoes === s.id;
+  let h = `<div class="sem-card">
+    <div style="display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap">
+      <div style="flex:1;min-width:220px"><div style="font-size:.8rem;font-weight:800;color:var(--rosa-texto)">📖 STORY · SEMANA DE ${fmtD(s.inicio).toUpperCase()}${s.some_em ? ` <span style="color:var(--cinza)">· 🗓 fica até ${fmtD(s.some_em)}, depois some sozinha</span>` : ''}</div><h3>${esc(s.titulo)}</h3>
+        <div class="chips">${s.para_todos ? '<span class="chip agenda">📢 Todos os alunos</span>' : s.alunos.map(alunoPor).filter(Boolean).map(x => `<span class="chip">${esc(x.nome)}</span>`).join('')}</div></div>
+      <div class="acoes"><button class="btn claro peq" onclick="verHistoria('${s.id}')">${s.historia_tipo === 'link' ? '🎬 Ver vídeo' : '📖 Ver história'}</button><button class="btn claro peq" onclick="abrirSemana('${s.id}')">✏️ Editar</button><button class="btn perigo peq" onclick="excluirSemana('${s.id}')">🗑</button></div>
+    </div>
+    <button class="btn claro peq" style="margin-top:12px" onclick="S.verMissoes=${aberta ? 'null' : `'${s.id}'`};render()">🎯 ${s.missoes.length} missões ${aberta ? '▲' : '▼'}</button>
+    ${aberta ? `<div style="display:grid;gap:6px;margin-top:10px">${s.missoes.map(m => `<div style="background:var(--fundo);border-radius:10px;padding:8px 12px;font-size:.88rem"><b>${m.n}.</b> ${esc(m.texto)} <span style="color:var(--cinza);font-size:.78rem;font-weight:800">· Parte ${m.parte} · ${ICO_RESP[m.resposta] || ''}</span>${m.anexo ? ` <span class="chip" style="font-size:.74rem">${m.anexo.tipo === 'link' ? '🎬' : '📄'} ${esc(m.anexo.nome)}</span>` : ''}</div>`).join('')}
+      <div><button class="btn rosa peq" onclick="abrirSemana('${s.id}', true)">✏️ Editar missões</button></div></div>` : ''}`;
+  if (!quadro.length) return h + `<div class="vazio" style="margin-top:10px">Nenhum desses alunos tem aula nesta semana.</div></div>`;
+  h += `<div style="overflow-x:auto;margin-top:10px"><table class="quadro"><thead><tr><th>Aluno</th><th>Aulas</th><th>Missões</th><th>Pronto?</th><th>Contou a história?</th></tr></thead><tbody>` +
+    quadro.map(q => {
+      const al = alunoPor(q.aluno_id); if (!al) return '';
+      const feitas = q.missoes.filter(m => m.feita).length;
+      return `<tr><td><div style="display:flex;gap:8px;align-items:center">${avatar(al)}<b>${esc(al.nome)}</b></div></td>
+        <td style="font-size:.8rem;font-weight:800;color:var(--azul-medio)">${q.aulas.map(a => (q.aulas.length > 1 ? 'P' + a.parte + ': ' : '') + fmtD(a.data)).join('<br>')}</td>
+        <td><div style="display:flex;gap:4px;flex-wrap:wrap">${q.missoes.map(m => {
+          const cls = m.feita ? 'feita' : m.dia < hoje ? 'atras' : m.dia === hoje ? 'hoje' : '';
+          return `<button class="cel ${cls}" ${m.feita ? `onclick="verResposta('${q.aluno_id}','${m.id}')"` : ''} title="${m.feita ? 'Clique para ver' : m.dia < hoje ? 'Não fez' : m.dia === hoje ? 'Liberada hoje' : 'Libera ' + fmtD(m.dia)}">M${m.n}<b>${m.feita ? '✅' : m.dia < hoje ? '⚠️' : m.dia === hoje ? '✨' : '🔒'}</b>${fmtD(m.dia).slice(0,3)} ${m.dia.slice(8)}</button>`;
+        }).join('')}</div></td>
+        <td style="font-weight:800">${feitas}/${q.missoes.length}${feitas === q.missoes.length && q.missoes.length ? ' 🌟' : ''}</td>
+        <td>${q.aulas.map(a => `<button class="bt-contou ${q.contou.includes(a.parte)?'on':''}" onclick="marcarContou('${s.id}','${q.aluno_id}',${a.parte},${!q.contou.includes(a.parte)})">🏆 ${q.aulas.length > 1 ? 'Parte ' + a.parte : 'Contou'}</button>`).join(' ')}</td></tr>`;
+    }).join('') + `</tbody></table></div></div>`;
+  return h;
+}
+function htmlTexto(tit, t){
+  const blocos = (() => { const out = []; let buf = []; const flush = () => { if (buf.length) out.push(buf.join('\n')); buf = []; };
+      String(t || '').split('\n').forEach(l => { if (/^\s*part\s*\d+\s*:?\s*$/i.test(l)) { flush(); out.push(l.trim()); } else if (!l.trim()) flush(); else buf.push(l.trim()); }); flush(); return out; })();
+  return `<div style="position:absolute;inset:0;overflow:auto;background:#fdf7f9"><div style="max-width:640px;margin:20px auto;background:#fff;padding:30px 28px;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.08);font-family:Georgia,serif;line-height:1.75;font-size:1.05rem;color:#222">
+    <h1 style="font-size:1.6rem;margin:0 0 14px">${esc(tit)}</h1>${blocos.map(b => /^part\s*\d+\s*:?$/i.test(b) ? `<h2 style="font-family:sans-serif;font-size:1rem;color:#b4486a;margin:22px 0 6px">${esc(b)}</h2>` : `<p style="margin:0 0 14px">${esc(b).replace(/\n/g, '<br>')}</p>`).join('')}</div></div>`;
+}
+function verResposta(alunoId, missaoId){
+  const q = D.semana_quadro.find(x => x.aluno_id === alunoId && x.missoes.some(m => m.id === missaoId));
+  const m = q.missoes.find(x => x.id === missaoId); const al = alunoPor(alunoId);
+  document.getElementById('mr-tit').textContent = `${al.nome.split(' ')[0]} · Missão ${m.n}`;
+  document.getElementById('mr-corpo').innerHTML = `<div style="color:var(--cinza);font-size:.88rem;margin-bottom:10px">${esc(m.texto)}</div>`
+    + (m.texto_aluno ? `<div style="background:var(--rosa-claro);border-radius:12px;padding:12px">${esc(m.texto_aluno)}</div>` : '<div style="background:var(--azul-claro);border-radius:12px;padding:12px">🎤 Marcou que mandou o áudio pelo WhatsApp.</div>')
+    + `<div style="font-size:.78rem;color:var(--cinza);margin-top:8px">${m.feita_em ? 'Enviado em ' + hora(m.feita_em) : ''}</div>`;
+  document.getElementById('m-resp').classList.add('on');
+}
+async function marcarContou(sem, aluno, parte, valor){
+  try { await rpc('sm_prof_contou', { p_chave: CHAVE, p_semana_id: sem, p_aluno_id: aluno, p_parte: parte, p_valor: valor }); await recarregar(); if (valor) toast('🏆 Registrado!'); }
+  catch(e){ toast('Erro: ' + msgErro(e)); }
+}
+function linhaMissao(m, i){
+  return `<div class="mis-ed"><b>${i + 1}.</b><textarea placeholder="Ex.: Leia o 1º parágrafo e me conte por áudio o que acontece">${esc(m.texto || '')}</textarea>
+    <select title="Parte (para quem tem 2 aulas)"><option value="1" ${m.parte!==2?'selected':''}>Parte 1</option><option value="2" ${m.parte===2?'selected':''}>Parte 2</option></select>
+    <select title="Como o aluno responde"><option value="audio" ${m.resposta==='audio'?'selected':''}>🎤 Áudio (WhatsApp)</option><option value="escrita" ${m.resposta==='escrita'?'selected':''}>✍️ Escrita</option><option value="livre" ${m.resposta==='livre'?'selected':''}>🎤 ou ✍️</option></select>
+    <button class="x" onclick="this.parentElement.remove();renumerar()" style="grid-column:auto">✕</button>
+    <div class="anexo-ed" data-atual="${m.anexo ? esc(JSON.stringify({ nome: m.anexo.nome, tipo: m.anexo.tipo, url: m.anexo.url || null, id: m.anexo.id || null })) : ''}">
+      <select onchange="anexoTipo(this)"><option value="">📎 Sem anexo</option><option value="arquivo" ${m.anexo && m.anexo.tipo !== 'link' ? 'selected' : ''}>📄 PDF / arquivo</option><option value="link" ${m.anexo && m.anexo.tipo === 'link' ? 'selected' : ''}>🎬 Link / vídeo</option></select>
+      <span class="ax-arq" style="${m.anexo && m.anexo.tipo !== 'link' ? '' : 'display:none'}">${m.anexo && m.anexo.tipo !== 'link' ? `<small>Atual: ${esc(m.anexo.nome)}</small>` : ''}<input type="file" accept=".pdf,.html,.htm,image/*,.doc,.docx"></span>
+      <input class="ax-link" type="text" placeholder="Cole o link (YouTube, Instagram, TikTok…)" value="${m.anexo && m.anexo.tipo === 'link' ? esc(m.anexo.url) : ''}" style="${m.anexo && m.anexo.tipo === 'link' ? '' : 'display:none'}">
+    </div></div>`;
+}
+function anexoTipo(sel){ const box = sel.parentElement; box.querySelector('.ax-arq').style.display = sel.value === 'arquivo' ? '' : 'none'; box.querySelector('.ax-link').style.display = sel.value === 'link' ? '' : 'none'; }
+async function lerAnexo(el){
+  const box = el.querySelector('.anexo-ed'), tipo = box.querySelector('select').value;
+  const atual = box.dataset.atual ? JSON.parse(box.dataset.atual) : null;
+  if (tipo === 'link') { const u = box.querySelector('.ax-link').value.trim(); if (!u) return null; if (!/^https?:\/\//i.test(u)) throw new Error('O link do anexo precisa começar com https://'); const e = embedDe(u); return { nome: e ? 'Vídeo do ' + e.nome : 'Link', tipo: 'link', url: u }; }
+  if (tipo === 'arquivo') { const f = box.querySelector('input[type=file]').files[0]; if (f) return { nome: f.name, tipo: tipoDoArquivo(f), mime: f.type || null, conteudo: await lerArquivo(f, tipoDoArquivo(f) === 'html') }; return atual && atual.tipo !== 'link' ? { manter: true } : null; }
+  return null;
+}
+function renumerar(){ document.querySelectorAll('#ms-missoes .mis-ed > b').forEach((b, i) => b.textContent = (i + 1) + '.'); }
+async function lerMissoes(){ const r = []; for (const el of document.querySelectorAll('#ms-missoes .mis-ed')) { const s = el.querySelectorAll(':scope > select'); const texto = el.querySelector('textarea').value.trim(); if (!texto) continue; r.push({ texto, parte: Number(s[0].value), resposta: s[1].value, anexo: await lerAnexo(el) }); } return r; }
+function addMissao(m){ const box = document.getElementById('ms-missoes'); const n = box.children.length; box.insertAdjacentHTML('beforeend', linhaMissao(m || { parte: n >= 2 ? 2 : 1, resposta: 'livre' }, n)); }
+function copiarMissoes(id){
+  const outra = (D.semanas || []).find(s => s.id === id); if (!outra) return;
+  document.getElementById('ms-missoes').innerHTML = ''; outra.missoes.forEach(m => addMissao({ ...m, anexo: m.anexo && m.anexo.tipo === 'link' ? m.anexo : null })); toast('Missões copiadas de “' + outra.titulo + '”. É só ajustar o texto 😉');
+}
+function tipoHist(){
+  const t = document.querySelector('input[name=ms-tipo]:checked').value;
+  ['pdf','link','texto'].forEach(k => { document.getElementById('ms-box-' + k).style.display = t === k ? '' : 'none'; document.getElementById('ms-t-' + k).classList.toggle('on', t === k); });
+  document.getElementById('ms-hist-atual').style.display = t === 'pdf' ? '' : 'none';
+}
+function abrirSemana(id, focarMissoes){
+  const s = id ? D.semanas.find(x => x.id === id) : null; S.editSemana = id || null;
+  document.getElementById('ms-tit').textContent = s ? '✏️ Editar · ' + s.titulo : '🎯 Nova história';
+  document.getElementById('ms-titulo').value = s ? s.titulo : '';
+  const prox = () => { const d = new Date(); d.setDate(d.getDate() + ((8 - d.getDay()) % 7 || 7)); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+  document.getElementById('ms-inicio').value = s ? s.inicio : prox();
+  document.getElementById('ms-hist').value = '';
+  const ehLink = !!(s && s.historia_tipo === 'link'), ehTexto = !!(s && s.historia_tipo === 'texto');
+  document.querySelector(`input[name=ms-tipo][value=${ehLink ? 'link' : ehTexto ? 'texto' : 'pdf'}]`).checked = true; tipoHist();
+  document.getElementById('ms-link').value = ehLink ? s.historia_url : '';
+  document.getElementById('ms-texto').value = ehTexto ? (s.historia_texto || '') : '';
+  document.getElementById('ms-hist-atual').textContent = s && s.historia_nome && !ehLink && !ehTexto ? '📄 Atual: ' + s.historia_nome + ' (escolha outro arquivo só se quiser trocar)' : '';
+    const base = s || { para_todos: false, alunos: [] };
+  document.getElementById('ms-todos').checked = base.para_todos;
+  const sel = base.alunos;
+  const box = document.getElementById('ms-alunos'); box.style.display = base.para_todos ? 'none' : '';
+  box.innerHTML = D.alunos.filter(x => x.ativo).map(x => `<label class="check ${sel.includes(x.id)?'on':''}"><input type="checkbox" value="${x.id}" ${sel.includes(x.id)?'checked':''} onchange="this.parentElement.classList.toggle('on',this.checked)">${esc(x.nome)}</label>`).join('');
+  document.getElementById('ms-missoes').innerHTML = '';
+  (s ? s.missoes : [{ parte: 1, resposta: 'audio' }, { parte: 1, resposta: 'escrita' }, { parte: 2, resposta: 'escrita' }, { parte: 2, resposta: 'audio' }]).forEach(m => addMissao(m));
+  document.getElementById('ms-prog').textContent = ''; document.getElementById('ms-salvar').disabled = false;
+  document.getElementById('m-semana').classList.add('on');
+  const outras = (D.semanas || []).filter(x => !s || x.id !== s.id);
+  const cp = document.getElementById('ms-copiar'); cp.style.display = outras.length ? '' : 'none';
+  cp.innerHTML = '<option value="">📋 Copiar missões de outra história…</option>' + outras.map(x => `<option value="${x.id}">${esc(x.titulo)} · ${fmtD(x.inicio)}</option>`).join('');
+  if (focarMissoes) setTimeout(() => document.getElementById('ms-missoes').scrollIntoView({ block: 'start', behavior: 'smooth' }), 50);
+}
+async function salvarSemana(){
+  const titulo = document.getElementById('ms-titulo').value.trim();
+  let missoes; try { missoes = await lerMissoes(); } catch(e){ return toast(msgErro(e)); }
+  const todos = document.getElementById('ms-todos').checked;
+  const alunos = [...document.querySelectorAll('#ms-alunos input:checked')].map(i => i.value);
+  if (!titulo) return toast('Dê um título para a história');
+  if (!missoes.length) return toast('Escreva pelo menos uma missão');
+  if (!todos && !alunos.length) return toast('Escolha os alunos');
+  const seg = (() => { const v = document.getElementById('ms-inicio').value; if (!v) return ''; const [y,m,d] = v.split('-').map(Number); const x = new Date(y, m-1, d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.getFullYear() + '-' + String(x.getMonth()+1).padStart(2,'0') + '-' + String(x.getDate()).padStart(2,'0'); })();
+  const outrasSem = (D.semanas || []).filter(x => x.inicio === seg && x.id !== S.editSemana);
+  const conflito = (todos ? D.alunos.filter(a => a.ativo).map(a => a.id) : alunos).map(id => { const o = outrasSem.find(x => x.para_todos || x.alunos.includes(id)); return o ? alunoPor(id).nome.split(' ')[0] + ' (já tem “' + o.titulo + '”)' : null; }).filter(Boolean);
+  if (conflito.length) return toast('Nesta semana: ' + conflito.join(', '));
+  const tipoH = document.querySelector('input[name=ms-tipo]:checked').value, ehLink = tipoH === 'link', ehTexto = tipoH === 'texto';
+  const link = document.getElementById('ms-link').value.trim(), textoH = document.getElementById('ms-texto').value.trim();
+  const f = tipoH === 'pdf' ? document.getElementById('ms-hist').files[0] : null;
+  const antes = S.editSemana && D.semanas.find(x => x.id === S.editSemana);
+  if (ehLink && !/^https?:\/\//i.test(link)) return toast('Cole o link do vídeo (começando com https://)');
+  if (ehTexto && !textoH) return toast('Escreva a história');
+  if (tipoH === 'pdf' && !f && !(antes && !['link','texto'].includes(antes.historia_tipo))) return toast('Escolha o arquivo da história (PDF ou HTML)');
+  const b = document.getElementById('ms-salvar'), prog = document.getElementById('ms-prog'); b.disabled = true; prog.textContent = 'Salvando…';
+  try {
+    let hist = null;
+    if (ehTexto) hist = { nome: titulo, tipo: 'texto', conteudo: textoH };
+    else if (ehLink) hist = { nome: (embedDe(link) ? 'Vídeo do ' + embedDe(link).nome : 'Link'), tipo: 'link', url: link, conteudo: null };
+    else if (f) hist = { nome: f.name, tipo: tipoDoArquivo(f), mime: f.type || null, conteudo: await lerArquivo(f, tipoDoArquivo(f) === 'html') };
+    const id = await rpc('sm_prof_salvar_semana', { p_chave: CHAVE, p_id: S.editSemana, p_titulo: titulo, p_inicio: document.getElementById('ms-inicio').value,
+      p_para_todos: todos, p_alunos: todos ? [] : alunos, p_missoes: missoes, p_historia: hist });
+    S.semanaSel = id; S.verMissoes = id; fecharModal('m-semana'); await recarregar(); toast('Salvo! 🎯');
+  } catch(e){ b.disabled = false; prog.innerHTML = `<span style="color:var(--vermelho)">⚠️ ${esc(msgErro(e))}</span>`; }
+}
+async function excluirSemana(id){
+  if (!confirm('Apagar esta história, as missões e as respostas dos alunos?')) return;
+  try { await rpc('sm_prof_excluir_semana', { p_chave: CHAVE, p_id: id }); S.semanaSel = null; await recarregar(); toast('História apagada'); } catch(e){ toast('Erro: ' + msgErro(e)); }
+}
+async function verHistoria(id){
+  const corpo = document.getElementById('v-corpo'), baixar = document.getElementById('v-baixar');
+  baixar.style.display = 'none'; document.getElementById('v-coment').style.display = 'none';
+  corpo.innerHTML = '<div class="v-msg">Abrindo…</div>'; document.getElementById('viewer').classList.add('on'); document.body.style.overflow = 'hidden';
+  try {
+    const m = await rpc('sm_prof_historia', { p_chave: CHAVE, p_semana_id: id });
+    document.getElementById('v-titulo').textContent = '📖 ' + m.nome;
+    if (m.tipo === 'texto') corpo.innerHTML = htmlTexto(m.nome, m.conteudo);
+    else if (m.tipo === 'link') { const e = embedDe(m.url); corpo.innerHTML = e ? htmlEmbed(e) : `<div class="v-msg"><a class="btn rosa" href="${esc(m.url)}" target="_blank" rel="noopener">↗ Abrir o link</a></div>`; if (e) { baixar.href = m.url; baixar.target = '_blank'; baixar.removeAttribute('download'); baixar.textContent = '↗ Abrir no ' + e.nome; baixar.style.display = ''; } }
+    else if (m.tipo === 'html') { const fr = document.createElement('iframe'); fr.srcdoc = m.conteudo || ''; corpo.innerHTML = ''; corpo.appendChild(fr); }
+    else { blobUrl = URL.createObjectURL(dataUrlParaBlob(m.conteudo)); corpo.innerHTML = m.tipo === 'pdf' ? `<iframe src="${blobUrl}"></iframe>` : `<img src="${blobUrl}">`; }
+  } catch(e){ corpo.innerHTML = `<div class="v-msg">Erro: ${esc(msgErro(e))}</div>`; }
+}
+
 function telaTips(){
   const lista = D.aulas.filter(a => a.dica);
   let h = `<div class="barra"><span class="esp"></span><button class="btn rosa" onclick="abrirModalAula(null, {dica:true})">+ Nova Teacher Tip</button></div>
