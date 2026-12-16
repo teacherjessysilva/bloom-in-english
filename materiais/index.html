@@ -386,10 +386,10 @@ function telaAula(a){
     return vids.length ? `<div class="secao-tit">🎬 ${vids.length > 1 ? 'Vídeos' : 'Vídeo'}</div><div class="players">` + vids.map(f => {
       const e = embedDe(f.url);
       return `<div class="player"><b>${esc(f.nome)}</b>
-        <div class="moldura-v ${e.vertical ? 'vertical' : 'deitado'}">${window.BLOOM_DEMO
+        <div class="moldura-v ${e.vertical ? 'vertical' : 'deitado'}">${e.insta ? cartaoInsta(f.url) : window.BLOOM_DEMO
           ? `<div class="demo-v"><div style="font-size:2.6rem">▶️</div><b style="text-align:center;margin:8px 0">O vídeo do ${e.nome} toca aqui</b>Na demonstração ele não carrega (o visualizador do Claude bloqueia). No site de verdade é só dar play.</div>`
           : `<iframe src="${e.src}" loading="lazy" allow="autoplay; fullscreen; encrypted-media; clipboard-write; picture-in-picture" allowfullscreen></iframe>`}</div>
-        <a class="abrir-link" href="${esc(f.url)}" target="_blank" rel="noopener">↗ Abrir no ${e.nome}</a></div>`;
+        ${e.insta ? '' : `<a class="abrir-link" href="${esc(f.url)}" target="_blank" rel="noopener">↗ Abrir no ${e.nome}</a>`}</div>`;
     }).join('') + `</div>` : '';
   })()}
   ${a.arquivos.some(f => !naPagina(a, f)) || !a.arquivos.length ? `<div class="secao-tit">📚 Materiais</div>` : ''}
@@ -599,11 +599,19 @@ function ytId(u){ const m = String(u).match(/(?:youtu\.be\/|youtube\.com\/(?:wat
 function embedDe(u){
   u = String(u || ''); let m;
   const y = ytId(u); if (y) return { src: 'https://www.youtube.com/embed/' + y, vertical: /shorts\//.test(u), nome: 'YouTube' };
-  if ((m = u.match(/instagram\.com\/(?:[\w.]+\/)?(p|reel|reels|tv)\/([\w-]+)/))) return { src: 'https://www.instagram.com/p/' + m[2] + '/embed/', vertical: true, nome: 'Instagram' };
+  if ((m = u.match(/instagram\.com\/(?:[\w.]+\/)?(p|reel|reels|tv)\/([\w-]+)/))) return { src: 'https://www.instagram.com/p/' + m[2] + '/embed/', vertical: true, nome: 'Instagram', url: u,
+      insta: !(window.matchMedia && matchMedia('(pointer: coarse)').matches) }; // no celular toca aqui dentro; no computador o Instagram bloqueia, então vira botão
   if ((m = u.match(/tiktok\.com\/@[\w.-]+\/video\/(\d+)/)) || (m = u.match(/tiktok\.com\/(?:embed\/v2|v)\/(\d+)/))) return { src: 'https://www.tiktok.com/embed/v2/' + m[1], vertical: true, nome: 'TikTok' };
   return null;
 }
+function cartaoInsta(url, cheio){
+  return `<div style="${cheio ? 'position:absolute;inset:0;' : 'height:100%;'}display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:#fff;background:linear-gradient(135deg,#833ab4,#e1306c 55%,#f77737)">
+    <div style="font-size:3rem">▶️</div><b style="font-size:1.05rem">Vídeo do Instagram</b>
+    <a href="${esc(url)}" target="_blank" rel="noopener" style="background:#fff;color:#c13584;font-weight:800;padding:12px 20px;border-radius:999px;text-decoration:none">Assistir no Instagram ↗</a>
+    <small style="opacity:.85">O Instagram não deixa tocar dentro de outros sites, então ele abre no app ou numa aba nova.</small></div>`;
+}
 function htmlEmbed(e){
+  if (e.insta) return cartaoInsta(e.url, true);
   if (window.BLOOM_DEMO) return `<div class="v-msg" style="padding:60px 20px"><div style="font-size:3rem">🎬</div><b>Aqui toca o vídeo do ${e.nome}.</b><br>Na demonstração o vídeo não carrega (o visualizador do Claude bloqueia). No site de verdade ele aparece aqui dentro.</div>`;
   return e.vertical
     ? `<div style="position:absolute;inset:0;display:flex;justify-content:center;background:#111;overflow:auto"><iframe src="${e.src}" style="position:static;width:100%;max-width:420px;height:100%;min-height:640px;border:0;background:#fff" allow="autoplay; fullscreen; encrypted-media; clipboard-write" allowfullscreen></iframe></div>`
