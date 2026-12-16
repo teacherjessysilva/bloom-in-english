@@ -599,7 +599,7 @@ function ytId(u){ const m = String(u).match(/(?:youtu\.be\/|youtube\.com\/(?:wat
 function embedDe(u){
   u = String(u || ''); let m;
   const y = ytId(u); if (y) return { src: 'https://www.youtube.com/embed/' + y, vertical: /shorts\//.test(u), nome: 'YouTube' };
-  if ((m = u.match(/instagram\.com\/(?:[\w.]+\/)?(p|reel|reels|tv)\/([\w-]+)/))) return { src: 'https://www.instagram.com/' + (m[1] === 'reels' ? 'reel' : m[1]) + '/' + m[2] + '/embed', vertical: true, nome: 'Instagram' };
+  if ((m = u.match(/instagram\.com\/(?:[\w.]+\/)?(p|reel|reels|tv)\/([\w-]+)/))) return { src: 'https://www.instagram.com/p/' + m[2] + '/embed/', vertical: true, nome: 'Instagram' };
   if ((m = u.match(/tiktok\.com\/@[\w.-]+\/video\/(\d+)/)) || (m = u.match(/tiktok\.com\/(?:embed\/v2|v)\/(\d+)/))) return { src: 'https://www.tiktok.com/embed/v2/' + m[1], vertical: true, nome: 'TikTok' };
   return null;
 }
