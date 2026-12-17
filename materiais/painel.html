@@ -65,6 +65,9 @@ input,textarea,select{font-family:inherit;color:inherit;font-size:.95rem}
 .aula{background:var(--branco);border-radius:var(--raio);box-shadow:var(--sombra);padding:18px 20px}
 .aula.rasc{opacity:.75;border:1.5px dashed var(--linha)}
 .aula-top{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.aula .data-box.icone{background:none!important;min-width:40px;padding:0}
+.data-box .flor{font-size:1.9rem;line-height:1}
+.usada{color:var(--rosa-texto)!important;font-weight:800;font-size:.84rem!important;margin:2px 0 4px}
 .data-box{flex:none;min-width:58px;width:auto;padding:0 8px;height:62px;white-space:nowrap;border-radius:14px;background:var(--rosa-claro);display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--rosa-texto)}
 .data-box b{font-family:'Fraunces',serif;font-size:1.4rem;line-height:1;color:var(--azul)}
 .data-box span{font-size:.7rem;font-weight:800;text-transform:uppercase}
@@ -369,9 +372,26 @@ input,textarea,select{font-family:inherit;color:inherit;font-size:.95rem}
 .cel.feita{background:var(--verde-claro);color:var(--verde);cursor:pointer}
 .cel.atras{background:#fde8ea;color:var(--vermelho)}
 .cel.hoje{background:var(--amarelo);color:#8a6400}
+.entregas{margin-top:12px;padding-top:12px;border-top:1.5px dashed var(--linha);font-size:.9rem}
 .bt-contou{padding:6px 10px;border-radius:10px;font-weight:800;font-size:.78rem;background:#f3f3f6;color:var(--cinza)}
 .bt-contou.on{background:var(--verde);color:#fff}
 </style>
+
+<!-- Modal: aula sem material -->
+<div class="fundo-modal" id="m-semmat" onclick="if(event.target===this)fecharModal('m-semmat')">
+  <div class="modal" style="max-width:520px">
+    <h2>📝 Aula sem material</h2>
+    <p style="color:var(--cinza);font-size:.9rem;margin:-4px 0 12px">A aula aparece para o aluno com o que vocês fizeram, sem materiais.</p>
+    <div class="campo"><label>O que vocês fizeram?</label><input type="text" id="sm-nota" maxlength="200" placeholder="Ex.: Apresentação da aluna"></div>
+    <div class="checks" style="margin-top:-4px"><button class="check" type="button" style="background:#fff" onclick="document.getElementById('sm-nota').value=this.textContent">🎤 Apresentação da aluna</button><button class="check" type="button" style="background:#fff" onclick="document.getElementById('sm-nota').value=this.textContent">🎤 Apresentação do aluno</button><button class="check" type="button" style="background:#fff" onclick="document.getElementById('sm-nota').value=this.textContent">💬 Conversação livre</button><button class="check" type="button" style="background:#fff" onclick="document.getElementById('sm-nota').value=this.textContent">🔁 Revisão oral</button><button class="check" type="button" style="background:#fff" onclick="document.getElementById('sm-nota').value=this.textContent">📝 Avaliação</button></div>
+    <div class="rodape-modal">
+      <button class="btn claro" id="sm-desfazer" onclick="salvarSemMaterial(null)">↺ Voltar para aguardando</button>
+      <span class="esp" style="flex:1"></span>
+      <button class="btn claro" onclick="fecharModal('m-semmat')">Cancelar</button>
+      <button class="btn rosa" onclick="const v=document.getElementById('sm-nota').value.trim(); if(!v) return toast('Escreva o que vocês fizeram'); salvarSemMaterial(v)">Salvar</button>
+    </div>
+  </div>
+</div>
 
 <!-- Modal de aluno -->
 <div class="fundo-modal" id="m-aluno">
@@ -410,7 +430,7 @@ let CHAVE = null, D = null;
 const S = { aba:'aulas', filtro:'', conversa:null, editAula:null, editAluno:null, fila:[], verDisp:false };
 const DIAS = ['dom','seg','ter','qua','qui','sex','sáb'];
 function quando(ts){ const d = new Date(ts); return DIAS[d.getDay()] + ' ' + d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}) + ' às ' + d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); }
-const pendente = a => a.origem === 'agenda' && !a.dispensada && !a.arquivos.length;
+const pendente = a => a.origem === 'agenda' && !a.dispensada && !a.arquivos.length && !a.sem_material;
 
 /* ---------- utilidades ---------- */
 async function rpc(fn, params){
@@ -469,7 +489,10 @@ function telaLogin(erro){
 }
 function entrar(){ const k = document.getElementById('chave').value.trim(); if (k) { CHAVE = k; guardarChave(k); iniciar().then(() => checarPush()); } }
 async function dadosProf(){
-  const [d, m] = await Promise.all([rpc('sm_prof_dados', { p_chave: CHAVE }), rpc('sm_prof_missions', { p_chave: CHAVE }).catch(() => null)]);
+  const [d, m, hw, sm] = await Promise.all([rpc('sm_prof_dados', { p_chave: CHAVE }), rpc('sm_prof_missions', { p_chave: CHAVE }).catch(() => null),
+                                      rpc('sm_prof_homework', { p_chave: CHAVE }).catch(() => []), rpc('sm_prof_sem_material_lista', { p_chave: CHAVE }).catch(() => [])]);
+  (sm || []).forEach(x => { const a = d.aulas.find(y => y.id === x.aula_id); if (a) a.sem_material = x.nota; });
+  (hw || []).forEach(h => { const a = d.aulas.find(x => x.id === h.aula_id); if (a) { a.homework = true; a.entregas = h.entregas || []; } });
   d.semanas = m ? m.semanas || [] : []; d.semana_quadro = m ? m.semana_quadro || [] : []; d.hoje = m ? m.hoje : new Date().toISOString().slice(0, 10);
   return d;
 }
@@ -484,6 +507,7 @@ function render(){
   desenharApp();
   let h = `<div class="abas">
     <button class="aba ${S.aba==='aulas'?'ativa':''}" onclick="irAba('aulas')">📚 Aulas e materiais</button>
+    <button class="aba ${S.aba==='homework'?'ativa':''}" onclick="irAba('homework')">📝 Homework</button>
     <button class="aba ${S.aba==='semana'?'ativa':''}" onclick="irAba('semana')">🎯 Missions</button>
     <button class="aba ${S.aba==='extras'?'ativa':''}" onclick="irAba('extras')">⭐ Extras</button>
     <button class="aba ${S.aba==='tips'?'ativa':''}" onclick="irAba('tips')">🎬 Tips</button>
@@ -491,7 +515,7 @@ function render(){
     <button class="aba ${S.aba==='alunos'?'ativa':''}" onclick="irAba('alunos')">👩‍🎓 Alunos e links</button>
     <button class="aba ${S.aba==='recados'?'ativa':''}" onclick="irAba('recados')">💬 Recados ${nl?`<span class="badge">${nl}</span>`:''}</button>
   </div>`;
-  h += S.aba==='semana' ? telaSemana() : S.aba==='aulas' ? telaAulas() : S.aba==='extras' ? telaExtras() : S.aba==='tips' ? telaTips() : S.aba==='notas' ? telaNotas() : S.aba==='alunos' ? telaAlunos() : telaRecados();
+  h += S.aba==='semana' ? telaSemana() : S.aba==='aulas' ? telaAulas() : S.aba==='homework' ? telaHomework() : S.aba==='extras' ? telaExtras() : S.aba==='tips' ? telaTips() : S.aba==='notas' ? telaNotas() : S.aba==='alunos' ? telaAlunos() : telaRecados();
   document.getElementById('app').innerHTML = h;
   const box = document.querySelector('.msgs'); if (box) box.scrollTop = box.scrollHeight;
 }
@@ -519,7 +543,7 @@ function telaAulas(){
   if (!D.alunos.length) return h + `<div class="vazio">🌱 Nenhum aluno ainda. Os alunos da agenda aparecem aqui sozinhos.</div>`;
   if (pend.length) h += `<div class="pend">
     <h3>⏳ Aguardando materiais <span class="badge">${pend.length}</span></h3>
-    <p>Aulas da agenda que já aconteceram. Adicione o material da aula, ou dispense se não teve material.</p>
+    <p>Aulas da agenda que já aconteceram. Adicione o material da aula. Se não teve material (ex.: apresentação do aluno), use <b>📝 Sem material</b>.</p>
     <div class="pend-lista">${pend.map(a => {
       const p = dataPartes(a.data); const dest = a.alunos.map(alunoPor).filter(Boolean);
       const turma = dest[0] && dest[0].turma;
@@ -529,6 +553,7 @@ function telaAulas(){
           <small>${a.inicio ? quando(a.inicio) : ''}</small><span class="estado">aula concluída</span></div>
         <button class="btn rosa peq" onclick="abrirModalAula('${a.id}')">📎 Adicionar materiais</button>
         <button class="btn claro peq" onclick="escolherContinuacao('${a.id}')" title="Vocês continuaram o material de uma aula anterior">🔁 Mesmo material de outra aula</button>
+        <button class="btn claro peq" onclick="abrirSemMaterial('${a.id}')" title="A aula aconteceu, mas não teve material">📝 Sem material</button>
         <button class="btn claro peq" onclick="dispensar('${a.id}', true)">Dispensar</button>
       </div>`; }).join('')}</div>
   </div>`;
@@ -719,7 +744,7 @@ function telaTips(){
 }
 function telaExtras(){
   const doFiltro = a => !S.filtro || a.alunos.includes(S.filtro);
-  const lista = D.aulas.filter(a => a.extra && !a.dica && (doFiltro(a) || a.para_todos));
+  const lista = D.aulas.filter(a => a.extra && !a.dica && !a.homework && (doFiltro(a) || a.para_todos));
   let h = `<div class="barra">
     <select onchange="S.filtro=this.value;render()">
       <option value="">Todos os alunos</option>
@@ -731,6 +756,39 @@ function telaExtras(){
   <div class="app-dica"><span style="font-size:1.3rem">⭐</span><div><b>Materiais extras</b>Listas de verbos, expressões, exercícios de reforço, vídeos para listening… Ficam numa aba própria para o aluno, fora das aulas.</div></div>`;
   if (!lista.length) return h + `<div class="vazio">Nenhum material extra${S.filtro?' para este aluno':''} ainda.</div>`;
   return h + `<div class="aulas">` + lista.map(cartaoAula).join('') + `</div>`;
+}
+function telaHomework(){
+  const doFiltro = a => !S.filtro || a.alunos.includes(S.filtro);
+  const lista = D.aulas.filter(a => a.homework && (doFiltro(a) || a.para_todos));
+  let h = `<div class="barra">
+    <select onchange="S.filtro=this.value;render()">
+      <option value="">Todos os alunos</option>
+      ${D.alunos.filter(a => a.ativo || S.filtro===a.id).map(a => `<option value="${a.id}" ${S.filtro===a.id?'selected':''}>${esc(a.nome)}${a.turma?' ('+esc(a.turma)+')':''}</option>`).join('')}
+    </select>
+    <span class="esp"></span>
+    <button class="btn rosa" onclick="abrirModalAula(null, {extra:true, homework:true})" ${D.alunos.length?'':'disabled'}>+ Homework</button>
+  </div>
+  <div class="app-dica"><span style="font-size:1.3rem">📝</span><div><b>Homework</b>Exercícios em HTML, PDF, links ou vídeos para listening. O que o aluno faz no HTML fica salvo sozinho, e ele também pode escrever uma resposta e clicar em “Entregar”. Você vê tudo aqui.</div></div>`;
+  if (!lista.length) return h + `<div class="vazio">Nenhum homework${S.filtro?' para este aluno':''} ainda.</div>`;
+  return h + `<div class="aulas">` + lista.map(cartaoAula).join('') + `</div>`;
+}
+function blocoEntregas(a, dest){
+  const ent = a.entregas || [];
+  const feitas = dest.filter(al => ent.some(e => e.aluno_id === al.id)).length;
+  return `<div class="entregas"><b>📬 Entregas · ${feitas} de ${dest.length}</b><div class="vistos" style="margin-top:6px">${dest.map(al => {
+    const e = ent.find(x => x.aluno_id === al.id); const n = esc(al.nome.split(' ')[0]);
+    return e ? `<button class="visto resp" onclick="verEntrega('${a.id}','${al.id}')">✅ ${n} entregou · ${hora(e.entregue_em)}${e.texto ? ' · ✍️ ver resposta' : ''}</button>`
+             : `<span class="visto nao">⏳ ${n} ainda não entregou</span>`;
+  }).join('')}</div></div>`;
+}
+function verEntrega(aulaId, alunoId){
+  const a = aulaPor(aulaId), e = a.entregas.find(x => x.aluno_id === alunoId), al = alunoPor(alunoId);
+  document.getElementById('mr-tit').textContent = '📝 ' + al.nome.split(' ')[0] + ' · ' + a.titulo;
+  const html = a.arquivos.filter(f => f.tipo === 'html' && (f.respostas || []).some(r => r.aluno_id === alunoId));
+  document.getElementById('mr-corpo').innerHTML = `<div style="color:var(--cinza);font-size:.85rem;margin-bottom:10px">Entregue em ${hora(e.entregue_em)}</div>`
+    + (e.texto ? `<div style="background:var(--rosa-claro);border-radius:12px;padding:12px">${esc(e.texto)}</div>` : `<div style="color:var(--cinza)">Sem resposta escrita.</div>`)
+    + (html.length ? `<div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">${html.map(f => `<button class="btn claro peq" onclick="fecharModal('m-resp');verMaterial('${f.id}','${alunoId}')">📝 Ver o que fez em “${esc(f.nome)}”</button>`).join('')}</div>` : '');
+  document.getElementById('m-resp').classList.add('on');
 }
 function telaNotas(){
   const ed = S.editNota ? D.notas.find(n => n.id === S.editNota) : null;
@@ -821,7 +879,7 @@ async function desfazerContinuacao(id){
 function escolherCopia(){
   const opcoes = D.aulas.filter(a => a.id !== S.editAula && a.arquivos.length)
     .sort((x, y) => (y.data || '').localeCompare(x.data || ''))
-    .map(a => ({ id: a.id, titulo: a.titulo, data: a.data, quem: (a.dica ? '🎬 Tip · ' : a.extra ? '⭐ Extra · ' : '') + nomesDe(a), n: a.arquivos.length }));
+    .map(a => ({ id: a.id, titulo: a.titulo, data: a.data, quem: (a.homework ? '📝 Homework · ' : a.dica ? '🎬 Tip · ' : a.extra ? '⭐ Extra · ' : '') + nomesDe(a), n: a.arquivos.length }));
   if (!opcoes.length) return toast('Ainda não tem nenhuma aula com material para copiar.');
   abrirEscolha('📋 Usar material de outra aula', 'Os arquivos são copiados para esta aula. Cada aluno faz e guarda as próprias respostas.', opcoes, o => {
     const a = aulaPor(o.id);
@@ -830,6 +888,17 @@ function escolherCopia(){
     if (!ft.value.trim() || /^Aula de \d{2}\/\d{2}$/.test(ft.value.trim())) ft.value = a.titulo;
     desenharFila(); toast(a.arquivos.length + (a.arquivos.length === 1 ? ' material adicionado' : ' materiais adicionados') + '. Clique em Salvar 😉');
   });
+}
+function abrirSemMaterial(id){
+  S.semMat = id; const a = aulaPor(id);
+  document.getElementById('sm-nota').value = a.sem_material || '';
+  document.getElementById('sm-desfazer').style.display = a.sem_material ? '' : 'none';
+  document.getElementById('m-semmat').classList.add('on'); setTimeout(() => document.getElementById('sm-nota').focus(), 50);
+}
+async function salvarSemMaterial(nota){
+  try { await rpc('sm_prof_sem_material', { p_chave: CHAVE, p_id: S.semMat, p_nota: nota });
+    fecharModal('m-semmat'); await recarregar(); toast(nota ? '📝 Aula registrada sem material' : 'A aula voltou para “Aguardando materiais”'); }
+  catch(e){ toast('Erro: ' + msgErro(e)); }
 }
 async function dispensar(id, sim){
   try { await rpc('sm_prof_dispensar', { p_chave: CHAVE, p_id: id, p_dispensada: sim }); await recarregar(); toast(sim ? 'Aula dispensada' : 'Aula restaurada'); }
@@ -844,16 +913,30 @@ function caixaData(datas){
   const tam = datas.length === 1 ? '' : datas.length === 2 ? ' style="font-size:1.15rem"' : ' style="font-size:.95rem"';
   return `<b${tam}>${dias}</b><span>${meses.length > 1 ? meses[0] + '–' + meses[meses.length - 1] : meses[0]}</span>`;
 }
+function listaDatas(datas){
+  const junta = xs => xs.length === 1 ? xs[0] : xs.slice(0, -1).join(', ') + ' e ' + xs[xs.length - 1];
+  const grupos = [];
+  datas.forEach(d => { const [y, m, dd] = d.split('-'); const k = m + '/' + y.slice(2); const g = grupos.find(g => g.k === k); g ? g.dias.push(dd) : grupos.push({ k, dias: [dd] }); });
+  return junta(grupos.map(g => junta(g.dias) + '/' + g.k));
+}
+function usadaEm(datas){
+  datas = [...new Set((datas || []).filter(Boolean))].sort();
+  if (!datas.length) return '';
+  return `<p class="usada">📅 Aula usada em: ${listaDatas(datas)}</p>`;
+}
 function cartaoAula(a){
   const p = dataPartes([a.data, ...D.aulas.filter(c => c.continuacao_de === a.id).map(c => c.data)].filter(Boolean).sort().pop() || a.data);
   const dest = a.para_todos ? D.alunos.filter(x => x.ativo) : a.alunos.map(alunoPor).filter(Boolean);
   return `<div class="aula ${a.publicada?'':'rasc'}">
     <div class="aula-top">
-      <div class="data-box"${a.dica?' style="background:var(--azul-claro)"':a.extra?' style="background:var(--amarelo)"':''}>${a.dica?'<b>🎬</b><span>tip</span>':a.extra?'<b>⭐</b><span>'+(p?p.d+' '+MESES[p.m-1]:'extra')+'</span>':caixaData([a.data, ...D.aulas.filter(c => c.continuacao_de === a.id).map(c => c.data)])}</div>
+      <div class="data-box${!a.extra ? ' icone' : ''}"${a.homework?' style="background:var(--rosa-claro)"':a.dica?' style="background:var(--azul-claro)"':a.extra?' style="background:var(--amarelo)"':''}>${a.homework?'<b>📝</b><span>'+(a.data?'até '+a.data.split('-').reverse().slice(0,2).join('/'):'hw')+'</span>':a.dica?'<b>🎬</b><span>tip</span>':a.extra?'<b>⭐</b><span>'+(p?p.d+' '+MESES[p.m-1]:'extra')+'</span>':'<b class="flor">🌸</b>'}</div>
       <div class="aula-info">
         <h3>${esc(a.titulo)}</h3>
+        ${!a.extra ? usadaEm([a.data, ...D.aulas.filter(c => c.continuacao_de === a.id).map(c => c.data)]) : ''}
+        ${a.sem_material ? `<p style="color:var(--azul-medio);font-weight:800">📝 Aula sem material · ${esc(a.sem_material)} <button class="chip" style="cursor:pointer;border:0" onclick="abrirSemMaterial('${a.id}')">✏️</button></p>` : ''}
+        ${a.homework ? `<p style="color:var(--rosa-texto);font-weight:800">📝 Homework${a.data ? ' · entregar até ' + a.data.split('-').reverse().slice(0,2).join('/') : ''}</p>` : ''}
         ${a.descricao?`<p>${esc(a.descricao)}</p>`:''}
-        <div class="chips">${a.para_todos ? '<span class="chip agenda">📢 Todos os alunos</span>' : dest.map(x => `<span class="chip">${esc(x.nome)}</span>`).join('')}${a.origem==='agenda'&&a.inicio?`<span class="chip agenda">📅 da agenda · ${quando(a.inicio)}</span>`:''}${a.publicada?'':'<span class="chip rasc">rascunho (aluno não vê)</span>'}${a.dispensada?'<span class="chip disp">dispensada</span>':''}${D.aulas.filter(c => c.continuacao_de === a.id).length ? `<span class="chip cont" style="cursor:default">📅 ${[a.data, ...D.aulas.filter(c => c.continuacao_de === a.id).map(c => c.data)].filter(Boolean).sort().map(d => d.split('-').reverse().slice(0,2).join('/')).join(' · ')}</span>` + D.aulas.filter(c => c.continuacao_de === a.id).map(c => `<button class="chip cont" title="Tirar esta data deste material (a aula volta para Aguardando materiais)" onclick="desfazerContinuacao('${c.id}')">✕ ${c.data ? c.data.split('-').reverse().slice(0,2).join('/') : ''}</button>`).join('') : ''}</div>
+        <div class="chips">${a.para_todos ? '<span class="chip agenda">📢 Todos os alunos</span>' : dest.map(x => `<span class="chip">${esc(x.nome)}</span>`).join('')}${a.origem==='agenda'&&a.inicio?`<span class="chip agenda">📅 da agenda · ${quando(a.inicio)}</span>`:''}${a.publicada?'':'<span class="chip rasc">rascunho (aluno não vê)</span>'}${a.dispensada?'<span class="chip disp">dispensada</span>':''}${D.aulas.filter(c => c.continuacao_de === a.id).length ? D.aulas.filter(c => c.continuacao_de === a.id).map(c => `<button class="chip cont" title="Tirar esta data deste material (a aula volta para Aguardando materiais)" onclick="desfazerContinuacao('${c.id}')">✕ ${c.data ? c.data.split('-').reverse().slice(0,2).join('/') : ''}</button>`).join('') : ''}</div>
       </div>
       <div class="acoes">
         ${a.dispensada ? `<button class="btn claro peq" onclick="dispensar('${a.id}', false)">↺ Restaurar</button>` : `
@@ -862,6 +945,7 @@ function cartaoAula(a){
       </div>
     </div>
     <div class="mats">${a.arquivos.length ? a.arquivos.map(f => linhaMaterial(f, dest)).join('') : '<div style="color:var(--cinza);font-size:.9rem">Sem materiais ainda.</div>'}</div>
+    ${a.homework && a.publicada ? blocoEntregas(a, dest) : ''}
   </div>`;
 }
 function linhaMaterial(f, dest){
@@ -887,24 +971,24 @@ function linhaMaterial(f, dest){
 function abrirModalAula(id, op){
   op = op || {};
   const a = id ? aulaPor(id) : null;
-  S.editAula = id || null; S.fila = []; S.editExtra = a ? !!a.extra : !!(op.extra || op.dica); S.editDica = a ? !!a.dica : !!op.dica;
+  S.editAula = id || null; S.fila = []; S.editExtra = a ? !!a.extra : !!(op.extra || op.dica || op.homework); S.editDica = a ? !!a.dica : !!op.dica; S.editHw = a ? !!a.homework : !!op.homework;
   document.getElementById('c-alunos').style.display = S.editDica ? 'none' : '';
   document.getElementById('f-dica-info').hidden = !S.editDica;
   document.getElementById('t-todos').style.display = S.editExtra && !S.editDica ? '' : 'none';
   document.getElementById('f-todos').checked = !!(a && a.para_todos && !a.dica);
   document.getElementById('f-alunos').style.display = a && a.para_todos ? 'none' : '';
-  document.getElementById('m-aula-tit').textContent = S.editDica ? (a ? 'Editar Teacher Tip' : '🎬 Nova Teacher Tip') : S.editExtra ? (a ? 'Editar material extra' : '⭐ Novo material extra') : a ? (pendente(a) ? 'Materiais da aula' : 'Editar aula') : 'Aula avulsa';
-  document.getElementById('l-titulo').textContent = S.editDica ? 'Título da tip' : S.editExtra ? 'Título do material' : 'Título da aula';
-  document.getElementById('l-data').textContent = S.editExtra ? 'Data' : 'Data da aula';
+  document.getElementById('m-aula-tit').textContent = S.editHw ? (a ? 'Editar homework' : '📝 Novo homework') : S.editDica ? (a ? 'Editar Teacher Tip' : '🎬 Nova Teacher Tip') : S.editExtra ? (a ? 'Editar material extra' : '⭐ Novo material extra') : a ? (pendente(a) ? 'Materiais da aula' : 'Editar aula') : 'Aula avulsa';
+  document.getElementById('l-titulo').textContent = S.editHw ? 'Título do homework' : S.editDica ? 'Título da tip' : S.editExtra ? 'Título do material' : 'Título da aula';
+  document.getElementById('l-data').textContent = S.editHw ? 'Entregar até (opcional)' : S.editExtra ? 'Data' : 'Data da aula';
   document.getElementById('l-desc').textContent = S.editExtra ? 'Recado para o aluno (opcional)' : 'Recado no topo da aula (opcional)';
-  document.getElementById('f-salvar').textContent = S.editDica ? 'Postar tip' : S.editExtra ? 'Postar material' : 'Salvar aula';
-  document.getElementById('f-titulo').placeholder = S.editDica ? 'Ex.: Much vs Many' : S.editExtra ? 'Ex.: Have been – exercícios extras' : 'Ex.: Present Perfect – aula 3';
+  document.getElementById('f-salvar').textContent = S.editHw ? 'Postar homework' : S.editDica ? 'Postar tip' : S.editExtra ? 'Postar material' : 'Salvar aula';
+  document.getElementById('f-titulo').placeholder = S.editHw ? 'Ex.: Listening – Present Perfect' : S.editDica ? 'Ex.: Much vs Many' : S.editExtra ? 'Ex.: Have been – exercícios extras' : 'Ex.: Present Perfect – aula 3';
   document.getElementById('f-link-url').placeholder = S.editDica ? 'Cole o link do Reels, TikTok ou YouTube' : 'Ou cole um link (YouTube, Instagram, TikTok, site…)';
   const inf = document.getElementById('f-agenda');
   inf.hidden = !(a && a.origem === 'agenda');
   if (a && a.origem === 'agenda') inf.textContent = '📅 Aula da agenda' + (a.inicio ? ' · ' + quando(a.inicio) : '') + '. Dê um título com o tema da aula (ex.: Present Perfect – aula 3).';
   document.getElementById('f-titulo').value = a ? a.titulo : (op.titulo || '');
-  document.getElementById('f-data').value = a ? (a.data||'') : new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
+  document.getElementById('f-data').value = a ? (a.data||'') : S.editHw ? '' : new Date(Date.now() - new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
   document.getElementById('f-desc').value = a ? (a.descricao||'') : (op.descricao || '');
   document.getElementById('f-pub').checked = a ? a.publicada : true;
   const sel = a ? a.alunos : op.aluno ? [op.aluno] : (S.filtro ? [S.filtro] : []);
@@ -980,6 +1064,7 @@ async function salvarAula(){
       p_data: document.getElementById('f-data').value || null, p_descricao: document.getElementById('f-desc').value,
       p_publicada: document.getElementById('f-pub').checked, p_alunos: paraTodos ? [] : alunos, p_extra: !!S.editExtra, p_para_todos: paraTodos, p_dica: !!S.editDica });
     S.editAula = id;
+    if (S.editHw) await rpc('sm_prof_marcar_homework', { p_chave: CHAVE, p_id: id });
     const enviou = S.fila.length > 0;
     // datas (aulas) ligadas a este material
     const marcadas = [...document.querySelectorAll('#f-datas input:not([disabled])')].filter(i => i.checked).map(i => i.value);
@@ -1002,7 +1087,7 @@ async function salvarAula(){
       S.fila.shift(); desenharFila();
     }
     if (enviou) rpc('sm_prof_avisar', { p_chave: CHAVE, p_aula_id: id }).catch(()=>{});
-    fecharModal('m-aula'); await recarregar(); toast(S.editDica ? 'Teacher Tip postada! 🎬' : S.editExtra ? 'Material extra postado! ⭐' : 'Aula salva! 🌸');
+    fecharModal('m-aula'); await recarregar(); toast(S.editHw ? 'Homework postado! 📝' : S.editDica ? 'Teacher Tip postada! 🎬' : S.editExtra ? 'Material extra postado! ⭐' : 'Aula salva! 🌸');
   } catch(e){
     btn.disabled = false;
     const m = msgErro(e);
