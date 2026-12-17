@@ -300,6 +300,10 @@ label.campo{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weigh
 .aba.ativa .bolha{background:#fff;color:var(--vermelho)}
 .novo-item{background:var(--vermelho-claro);border-radius:12px;padding-left:10px!important;padding-right:10px!important}
 .barra-avisos{background:var(--branco);border-radius:14px;padding:10px 14px;margin:-6px 0 14px;box-shadow:var(--sombra);font-size:14px}
+.atalho-materiais{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.atalho-materiais .btn{flex:1 1 auto}
+.atalho-sala{display:flex;justify-content:flex-end;margin:-4px 0 12px}
+.atalho-sala:empty{display:none}
 .barra-avisos.off{background:var(--amarelo-claro);border:2px solid var(--amarelo)}
 .barra-avisos .interruptor input{width:40px;height:22px}
 .barra-avisos .interruptor input::after{width:16px;height:16px}
@@ -613,8 +617,22 @@ async function iniciarAluno(token){
   document.title = "Minhas aulas · Bloom in English";
   await carregarAluno();
 }
+// atalho para a Sala de Materiais (outro site, mesmo Supabase)
+const MATERIAIS_URL = "https://teacherjessysilva.github.io/bloom-in-english/materiais/";
+function htmlMateriaisAluno(){
+  const l = (A.materiais || []).filter(x => x && x.token);
+  if (!l.length) return "";
+  return `<div class="atalho-materiais">${l.map(x => `<a class="btn" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(MATERIAIS_URL + "?a=" + encodeURIComponent(x.token))}">📚 ${l.length === 1 ? "Meus materiais" : `Materiais do ${esc(x.nome || "")}`}</a>`).join("")}</div>`;
+}
+function mostrarMateriaisAluno(){ const el = document.getElementById("materiais-aluno"); if (el) el.innerHTML = htmlMateriaisAluno(); }
+async function buscarMateriaisAluno(){
+  if (A.materiais !== undefined) return mostrarMateriaisAluno();
+  A.materiais = [];
+  try { const r = await API("sm_links_da_agenda", {p_token: A.token}); A.materiais = Array.isArray(r) ? r : []; } catch { A.materiais = []; }
+  mostrarMateriaisAluno();
+}
 async function carregarAluno(){
-  try { A.dados = await API("aluno_ver", {p_token: A.token}); usarFuso(A.dados.fuso || "America/Sao_Paulo"); desenharAluno(); }
+  try { A.dados = await API("aluno_ver", {p_token: A.token}); usarFuso(A.dados.fuso || "America/Sao_Paulo"); desenharAluno(); buscarMateriaisAluno(); }
   catch (e) {
     $("#app").className = "wrap estreito";
     $("#app").innerHTML = topo("Minhas aulas", "Bloom in English") +
@@ -876,8 +894,9 @@ function abaAulasAluno(d){
   const marcar = d.agenda_livre ? cardMarcar(d, mesAtual) : "";
   const semana = semanaAluno(d);
   const pag = pgA.aberto && !pgA.pago && !pgA.informado ? `<button class="faixa-pag" data-aba="pagamento"><span class="exclama">!</span><span><b>Período de pagamento aberto</b><br>Toque aqui para ver o valor e enviar o comprovante</span><span>›</span></button>` : "";
-  if (!d.aulas.length) return pag + repor + cab + semana + marcar + cardInstalar("aluno") + `<div class="card notif-box" id="notif-box"></div>` + `<div class="card vazio"><b>Nenhuma aula este mês</b>Quando a teacher Jessy marcar suas aulas, elas aparecem aqui.</div>`;
-  return pag + repor + cab + semana + marcar + cardInstalar("aluno") + `<div class="card notif-box" id="notif-box"></div>` + `<p class="sub" style="margin-top:12px">Toque em <b>Reagendar</b> se não puder ir. Faltando menos de 24h, só dá para cancelar. Os meses anteriores ficam na aba <b>Histórico</b>.</p>` +
+  const mat = `<div id="materiais-aluno">${htmlMateriaisAluno()}</div>`;
+  if (!d.aulas.length) return mat + pag + repor + cab + semana + marcar + cardInstalar("aluno") + `<div class="card notif-box" id="notif-box"></div>` + `<div class="card vazio"><b>Nenhuma aula este mês</b>Quando a teacher Jessy marcar suas aulas, elas aparecem aqui.</div>`;
+  return mat + pag + repor + cab + semana + marcar + cardInstalar("aluno") + `<div class="card notif-box" id="notif-box"></div>` + `<p class="sub" style="margin-top:12px">Toque em <b>Reagendar</b> se não puder ir. Faltando menos de 24h, só dá para cancelar. Os meses anteriores ficam na aba <b>Histórico</b>.</p>` +
     listaComMovidas(d).map(a => {
       const p = sp(a.inicio);
       if (a.fantasma) return `<div class="card aula feita movida ${a.fora ? "fora" : ""}" ${a.fora ? "" : `data-ir="${a.alvo.id}" role="button" tabindex="0"`}>
@@ -1047,8 +1066,15 @@ async function iniciarProf(chave){
   prepararApp("Painel · Bloom in English");
   P.chave = chave; P.semana = inicioSemana(hojeSP());
   document.title = "Painel da professora · Bloom in English";
+  API("sm_link_painel_da_agenda", {p_chave_agenda: chave})
+    .then(r => { P.sala = typeof r === "string" && r ? r : null; mostrarSalaProf(); })
+    .catch(() => { P.sala = null; });
   await carregarProf();
 }
+function htmlSalaProf(){
+  return P.sala ? `<a class="btn mini rosa" style="text-decoration:none" target="_blank" rel="noopener" href="${esc(MATERIAIS_URL + "painel.html?k=" + encodeURIComponent(P.sala))}">📚 Sala de Materiais</a>` : "";
+}
+function mostrarSalaProf(){ const el = document.getElementById("sala-prof"); if (el) el.innerHTML = htmlSalaProf(); }
 function faixa(){
   const h = hojeSP();
   if (P.aba === "hoje") return [somaDias(h, -3), h];
@@ -1093,6 +1119,7 @@ function desenharProf(){
   $("#app").innerHTML = topo("Painel da professora", "Bloom in English · agenda") +
     `<div class="barra-avisos ${avisos ? "" : "off"}"><label class="interruptor"><input type="checkbox" id="sw-avisos" ${avisos ? "checked" : ""}>
       <span><b>${avisos ? "🔔 Avisar alunos das mudanças" : "🔕 Avisos desligados"}</b> <span class="muted">${avisos ? "· as mudanças que você fizer notificam o aluno" : "· o que você mudar agora NÃO será avisado aos alunos. Religue quando terminar."}</span></span></label></div>` +
+    `<div class="atalho-sala" id="sala-prof">${htmlSalaProf()}</div>` +
     `<nav class="abas">${abas.map(([k, t]) => `<button class="aba ${P.aba === k ? "ativa" : ""}" data-aba="${k}">${t}${k === "hoje" && rec ? ` <span class="bolinha">${rec}</span>` : ""}</button>`).join("")}</nav>` + corpo;
   ligarProf();
 }
